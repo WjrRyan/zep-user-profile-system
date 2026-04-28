@@ -1,162 +1,160 @@
-# Dali Visual Atlas / 大理视觉图谱
+# 大理视觉图谱 Dali Visual Atlas
 
-An interactive AI-powered flipbook prototype that lets you explore Dali, Yunnan through a visual atlas experience. Click anywhere on a generated map page to dive deeper into landmarks, culture, and geography.
-
-大理视觉图谱 — 一个基于 AI 的交互式视觉浏览原型，让你通过点击地图页面任意位置，逐层深入探索大理的地标、文化与地理。
+基于 AI 的交互式视觉浏览原型，让你通过点击地图页面任意位置，逐层深入探索云南大理的地标、文化与地理。
 
 ---
 
-## What It Does
+## 项目简介
 
-Dali Visual Atlas reimagines how we explore a destination. Instead of scrolling through text articles or photo galleries, you navigate a **visual knowledge graph**:
+大理视觉图谱重新定义了探索目的地的方式。不再是翻阅文字攻略或浏览图片库，而是通过一张**可视化知识图谱**进行导航：
 
-1. Start with a bird's-eye illustrated map of the Dali region
-2. Click any hotspot (Cangshan, Erhai, Ancient City, Xizhou, Bai Tie-dye...)
-3. The system identifies what you tapped and generates a deeper child page
-4. Your exploration path becomes a trail: `Dali → Erhai → Little Putuo → bird migration`
-5. Each page shows grounded facts, source confidence scores, and suggested next pages
+1. 从大理地区的鸟瞰手绘地图开始
+2. 点击地图上的热点（苍山、洱海、古城、喜洲、白族扎染……）
+3. 系统识别你点击的目标，生成更深层的子页面
+4. 你的探索路径形成一条知识链：`大理 → 洱海 → 小普陀 → 鸟类迁徙`
+5. 每个页面展示经核实的事实、来源置信度和推荐的下级主题
 
-Inspired by [flipbook.page](https://flipbook.page/), this prototype applies the "infinite visual browser" concept to a specific destination — Dali, Yunnan, China.
-
----
-
-## Screenshots
-
-> The app renders four main atlas pages, each with interactive hotspots and an inspector panel:
-
-| Page | Description |
-|------|-------------|
-| **Dali Overview** (大理总览) | Aerial field-map of the Dali basin — Cangshan, Erhai, old towns, Bai villages |
-| **Erhai Lake** (洱海) | Shore villages, cycling routes, Little Putuo, wetland ecology |
-| **Cangshan + Ancient City** (苍山与古城) | Mountain vertical ecology, old city gates, cloud path, cableway |
-| **Bai Tie-dye** (白族扎染) | Indigo vats, binding patterns, courtyard workshops, Xizhou streets |
+灵感来自 [flipbook.page](https://flipbook.page/)，将"无限视觉浏览器"概念应用于一个具体目的地——中国云南大理。
 
 ---
 
-## Features
+## 页面预览
 
-- **Interactive Hotspot Navigation** — Click labeled pins on each generated map to explore sub-topics. Hotspots pulse on hover and show an active state.
-- **Inspector Panel** — Right sidebar shows the selected topic's description, grounded notes (sourced from official Dali tourism data), and source confidence meters.
-- **Exploration History** — Bottom timeline rail tracks your browsing path as thumbnail cards. Click any past page to jump back.
-- **Draft Generation Animation** — A "Draft generating" chip with sparkle animation provides visual feedback while a new page loads.
-- **Search & Quick Prompts** — Search bar with `⌘K` shortcut, plus one-click prompt chips (大理 2 日视觉路线, 洱海生态廊道, etc.).
-- **Responsive Design** — Adapts from desktop (side-by-side stage + inspector) to tablet and mobile layouts.
-- **Grounded Facts** — Every page shows notes sourced from official Yunnan/Dali government tourism pages with confidence percentage bars.
-- **Branch Suggestions** — "Suggested Next" section recommends deeper topics (e.g., from Erhai → Cycling Route, Little Putuo, Wetland Ecology).
+应用包含四个主要地图页面，每个页面带有交互热点和详情面板：
 
----
-
-## Tech Stack
-
-| Layer | Technology |
-|-------|-----------|
-| Framework | React 19 + Vite 7 |
-| Styling | Pure CSS (custom properties, no framework) |
-| Icons | Lucide React |
-| Language | JavaScript (JSX) |
-
-No backend required — this is a fully static frontend prototype with pre-defined atlas pages and hotspot data.
+| 页面 | 说明 |
+|------|------|
+| **大理总览** | 大理盆地的鸟瞰地图——苍山、洱海、古镇、白族村落 |
+| **洱海** | 湖岸村落、骑行路线、小普陀、湿地生态 |
+| **苍山与古城** | 山体垂直生态、古城门、玉带云游路、索道 |
+| **白族扎染** | 靛蓝染缸、扎染纹样、院落工坊、喜洲街巷 |
 
 ---
 
-## Project Structure
+## 功能特性
+
+- **交互式热点导航** — 点击地图上标注的图钉探索子主题，悬停时显示脉冲动画和选中状态
+- **详情面板** — 右侧边栏展示所选主题的描述、经核实的事实笔记（来源为大理官方旅游数据）和来源置信度指标
+- **探索历史** — 底部时间线以缩略卡片形式追踪浏览路径，点击任意历史页面即可跳回
+- **草稿生成动画** — "草稿生成中" 提示条配合闪光动画，在加载新页面时提供视觉反馈
+- **搜索与快捷提示** — 支持 `⌘K` 快捷键的搜索栏，以及一键提示标签（大理 2 日视觉路线、洱海生态廊道等）
+- **响应式设计** — 从桌面端（画布 + 面板并排）到平板和移动端自适应布局
+- **来源透明** — 每个页面展示来自云南省/大理官方旅游页面的信息来源及置信度百分比条
+- **分支推荐** — "推荐下一步"区域建议更深入的主题（如从洱海 → 骑行路线、小普陀、湿地生态）
+
+---
+
+## 技术栈
+
+| 层级 | 技术 |
+|------|------|
+| 框架 | React 19 + Vite 7 |
+| 样式 | 纯 CSS（CSS 自定义属性，无框架依赖） |
+| 图标 | Lucide React |
+| 语言 | JavaScript (JSX) |
+
+无需后端——这是一个纯静态前端原型，使用预定义的地图页面和热点数据。
+
+---
+
+## 项目结构
 
 ```
 dali-flipbook/
-├── index.html                  # App entry point
+├── index.html                  # 应用入口
 ├── package.json
 ├── public/
-│   └── atlas/                  # Generated atlas page images
+│   └── atlas/                  # 生成的地图页面图片
 │       ├── dali-overview.png
 │       ├── erhai.png
 │       ├── cangshan-ancient-city.png
 │       └── bai-tiedye.png
 ├── src/
-│   ├── main.jsx                # React root mount
-│   ├── App.jsx                 # Main application component
-│   └── styles.css              # Global styles & responsive breakpoints
+│   ├── main.jsx                # React 根挂载
+│   ├── App.jsx                 # 主应用组件
+│   └── styles.css              # 全局样式与响应式断点
 └── docs/
-    └── flipbook-dali-research.md   # Design research & grounding notes
+    └── flipbook-dali-research.md   # 设计研究与背景资料
 ```
 
 ---
 
-## Getting Started
+## 快速开始
 
-### Prerequisites
+### 环境要求
 
-- Node.js 18+ 
-- npm or yarn
+- Node.js 18+
+- npm 或 yarn
 
-### Install & Run
+### 安装与运行
 
 ```bash
-# Clone the repository
+# 克隆仓库
 git clone https://github.com/WjrRyan/dali-flipbook.git
 cd dali-flipbook
 
-# Install dependencies
+# 安装依赖
 npm install
 
-# Start dev server (available at http://localhost:5173)
+# 启动开发服务器（默认 http://localhost:5173）
 npm run dev
 
-# Build for production
+# 构建生产版本
 npm run build
 
-# Preview production build
+# 预览生产构建
 npm run preview
 ```
 
-### Available Scripts
+### 可用脚本
 
-| Script | Description |
-|--------|-------------|
-| `npm run dev` | Start Vite dev server with HMR |
-| `npm run build` | Build optimized production bundle |
-| `npm run preview` | Preview production build locally |
-
----
-
-## Design Decisions
-
-**Paper & Ink Aesthetic** — The UI uses warm parchment tones (`#f8f3ea`), serif headings, and subtle vignettes to evoke a field atlas or travel journal, not a typical SaaS dashboard.
-
-**Hotspot-First Navigation** — Instead of menus or tabs, navigation happens by clicking directly on the map image. This mirrors the "tap anywhere to go deeper" interaction from flipbook.page.
-
-**Grounded Confidence** — Each fact block shows where the information came from and a confidence score. This transparency addresses the accuracy concerns raised in the original Flipbook HN discussion.
+| 脚本 | 说明 |
+|------|------|
+| `npm run dev` | 启动 Vite 开发服务器（支持 HMR） |
+| `npm run build` | 构建优化的生产包 |
+| `npm run preview` | 本地预览生产构建 |
 
 ---
 
-## Data Sources
+## 设计理念
 
-Atlas content is grounded in official sources:
+**纸墨美学** — 界面采用温暖的羊皮纸色调（`#f8f3ea`）、衬线字体标题和微妙的暗角效果，营造田野图谱或旅行日志的质感，而非典型的 SaaS 仪表盘风格。
 
-- [Dali City Overview](https://www.yndali.gov.cn/dlsrmzf/c103380/pc/content/1981555722914205696/content_1981555722914205696.html) — Yunnan Dali government
-- [Dali Tourism Resources](https://www.yndali.gov.cn/dlsrmzf/c103380/pc/content/1985989376943951872/content_1985989376943951872.html)
-- [Erhai Official Tourism](https://www.dali.gov.cn/dlzrmzf/c101724/pc/content/1968886945315655680/content_1968886945315655680.html)
-- [Cangshan Official Tourism](https://www.dali.gov.cn/dlzrmzf/c101724/pc/content/1968887167324360704/content_1968887167324360704.html)
-- [Bai Tie-dye Story](https://www.dali.gov.cn/dlzrmzf/c101725/pc/content/1968887141365813248/content_1968887141365813248.html)
+**热点优先导航** — 没有菜单或标签页，导航直接通过点击地图图片完成，复刻了 flipbook.page 的"点击任意位置深入探索"交互范式。
+
+**来源透明** — 每条事实标注信息来源和置信度评分，回应了原始 Flipbook 在 Hacker News 上被提出的准确性顾虑。
 
 ---
 
-## Future Directions
+## 数据来源
 
-- **Dynamic AI Generation** — Connect to an image generation API (DALL-E 3, Midjourney, etc.) to generate atlas pages on-the-fly instead of using static images
-- **Click Coordinate Understanding** — Use a vision model to identify clicked regions when they fall outside predefined hotspots
-- **Video Stream Transitions** — Animate between pages using an LTX-style video streaming backend
-- **More Destinations** — Generalize the atlas concept to other cities/regions
-- **Offline / PWA** — Make the atlas work offline as a travel companion
+地图内容基于以下官方来源：
 
----
-
-## Inspiration
-
-- [flipbook.page](https://flipbook.page/) — The "infinite visual browser" concept that inspired this project
-- [Hacker News Discussion](https://news.ycombinator.com/item?id=47867048) — Community feedback on the original Flipbook
+- [大理市概况](https://www.yndali.gov.cn/dlsrmzf/c103380/pc/content/1981555722914205696/content_1981555722914205696.html) — 云南大理政府
+- [大理旅游资源](https://www.yndali.gov.cn/dlsrmzf/c103380/pc/content/1985989376943951872/content_1985989376943951872.html)
+- [洱海官方旅游页](https://www.dali.gov.cn/dlzrmzf/c101724/pc/content/1968886945315655680/content_1968886945315655680.html)
+- [苍山官方旅游页](https://www.dali.gov.cn/dlzrmzf/c101724/pc/content/1968887167324360704/content_1968887167324360704.html)
+- [白族扎染故事](https://www.dali.gov.cn/dlzrmzf/c101725/pc/content/1968887141365813248/content_1968887141365813248.html)
 
 ---
 
-## License
+## 后续规划
 
-Private repository. All rights reserved.
+- **动态 AI 生成** — 接入图像生成 API（DALL-E 3、Midjourney 等），实时生成地图页面，替代静态图片
+- **点击坐标理解** — 使用视觉模型识别热点区域之外的点击位置
+- **视频流过渡** — 通过 LTX 风格的视频流后端实现页面间的动画过渡
+- **更多目的地** — 将图谱概念推广到其他城市/地区
+- **离线 / PWA** — 使图谱可作为旅行伴侣离线使用
+
+---
+
+## 灵感来源
+
+- [flipbook.page](https://flipbook.page/) — 启发本项目的"无限视觉浏览器"概念
+- [Hacker News 讨论](https://news.ycombinator.com/item?id=47867048) — 社区对原始 Flipbook 的反馈
+
+---
+
+## 许可证
+
+私有仓库，保留所有权利。
