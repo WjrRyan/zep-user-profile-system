@@ -1,62 +1,170 @@
-# 大理视觉图谱 Dali Visual Atlas
+# Zep 用户画像系统
 
-一个以云南大理为地理主题的 AI Flipbook 风格视觉浏览器原型。它把旅行攻略从“文字列表”改造成“可点击的生成式视觉图谱”：从大理鸟瞰页开始，点击苍山、洱海、古城、喜洲或白族扎染等区域，即可进入更深一层的视觉页面与知识分支。
+一个基于 **Zep / Agent Memory / 用户画像图谱** 方向做的中文企业 SaaS 原型。项目使用 React + Vite + Mock 数据实现，重点展示如何把用户档案从“字段列表”升级为可被智能体使用的上下文系统。
 
-> 当前版本是纯前端原型：使用 React 本地状态和预生成视觉页模拟 Flipbook 的核心交互，为后续接入 RAG、图像生成、点击坐标理解和视频流过渡预留结构。
+> 当前版本是纯前端 Vibe Coding 原型，没有接真实 Zep Cloud API。它模拟了“主档案库 + Zep 用户记忆图谱 + 上下文包 + 智能体行动建议”的产品形态，方便做产品汇报、方案讨论和后续 PoC。
 
-## 预览
+## 在线产品思路
 
-![Dali Visual Atlas desktop overview](docs/screenshots/desktop-overview.png)
+传统用户档案通常只回答：
+
+- 这个用户是谁？
+- 属于哪个公司？
+- 当前套餐和状态是什么？
+
+这个原型进一步拆成两个更适合 Agent 使用的视角：
+
+1. **长期画像 Persona**
+   - 相对稳定的角色、决策风格、价值驱动、沟通偏好、产品成熟度和主要约束。
+   - 适合决定智能体“应该如何理解这个人”。
+
+2. **近期行为与意图**
+   - 最近行为、触发事件、活跃工单、意图阶段、紧急度、置信度和下一步建议。
+   - 适合决定智能体“现在应该采取什么行动”。
+
+这两个视角共同组成智能体上下文：Persona 提供稳定背景，近期意图提供行动优先级。
+
+## 概念图
+
+![Zep 用户画像系统 Persona / Intent 概念图](docs/screenshots/zep-profile-persona-intent-concept.png)
+
+## 最新界面
+
+默认工作台围绕“长期画像 Persona”和“近期行为与意图”重新组织信息，避免把图谱、JSON、时间线全部挤在首屏。
+
+![Zep 用户画像系统桌面预览](docs/screenshots/zep-profile-persona-intent-desktop.png)
+
+滚动后可以看到完整的近期行为与意图区域，以及右侧智能行动建议。
+
+![近期行为与意图区域](docs/screenshots/zep-profile-persona-intent-desktop-scrolled.png)
+
+移动端为单列堆叠布局。
 
 <p align="center">
-  <img src="docs/screenshots/mobile-overview.png" alt="Dali Visual Atlas mobile overview" width="300" />
+  <img src="docs/screenshots/zep-profile-persona-intent-mobile.png" alt="Zep 用户画像系统移动端预览" width="320" />
+  <img src="docs/screenshots/zep-profile-persona-intent-mobile-scrolled.png" alt="Zep 用户画像系统移动端 Persona 区域" width="320" />
 </p>
 
-## 生成式图谱页面
+## 核心功能
 
-| 大理总览 | 洱海 |
-| --- | --- |
-| ![大理总览生成图谱页](public/atlas/dali-overview.png) | ![洱海生成图谱页](public/atlas/erhai.png) |
+- **中文企业工作台 UI**
+  - 左侧导航、顶部工作区/生产环境、全局搜索、新增数据源、立即同步等国内 B 端常见入口。
 
-| 苍山与古城 | 白族扎染 |
-| --- | --- |
-| ![苍山与大理古城生成图谱页](public/atlas/cangshan-ancient-city.png) | ![白族扎染生成图谱页](public/atlas/bai-tiedye.png) |
+- **用户列表与状态筛选**
+  - 支持按姓名、手机号、公司搜索。
+  - 支持活跃用户、沉睡用户、流失风险等生命周期筛选。
 
-## 项目定位
+- **长期画像 Persona**
+  - 角色定位：例如客户成功经理、产品负责人、研发工程师。
+  - 决策风格：例如先看 ROI、偏好结论先行、重视证据链。
+  - 价值驱动：例如报表分析、续费、API 稳定性、增长激活。
+  - 主要约束：例如权限边界、数据准确性、接入稳定性。
+  - 触达偏好：例如飞书、企业微信、钉钉、邮件摘要。
+  - 产品成熟度：例如稳定使用、沉睡唤醒、试用受阻。
 
-灵感来自 [flipbook.page](https://flipbook.page/) 的“无限视觉浏览器”实验：页面本身是一张由模型生成的图片，用户点击图片中的某个区域，系统理解点击对象并生成下一张更深入的视觉页。
+- **近期行为与意图**
+  - 当前意图：例如推进续费价值回顾、排除接入阻塞、评估复访价值。
+  - 紧急度：高中低语义化展示。
+  - 意图阶段：例如评估方案、风险挽回、沉睡唤醒。
+  - 意图置信度：模拟 Zep 图谱推理结果。
+  - 活跃工单：从近期事件中抽取。
+  - 近期触发事件：来自飞书群聊、产品埋点中心、工单系统、CRM 等 Mock 数据源。
 
-本项目将这个模式落到一个具体目的地：**中国云南大理**。
+- **智能行动建议**
+  - 基于 Persona + 近期意图生成下一步最佳动作。
+  - 展示推荐理由、关键证据和上下文包摘要。
+  - 支持在右侧直接“询问智能体”。
 
-核心体验：
+- **Zep 用户记忆图谱**
+  - 在「画像图谱」Tab 中展示用户、公司、角色、套餐、来源、风险、事实之间的关系。
+  - 默认页不展示大图谱，避免首屏信息过载。
 
-1. 从大理地区鸟瞰图谱开始。
-2. 点击地图上的热点，如苍山、洱海、大理古城、喜洲、白族扎染。
-3. 页面出现水波点击反馈和“草稿生成中”状态。
-4. 应用切换到对应的子页面，并更新右侧事实面板。
-5. 底部历史轨记录探索路径，形成类似 `大理 → 洱海 → 小普陀 → 湿地生态` 的视觉知识链。
+- **上下文包编排**
+  - 在「上下文包」Tab 中展示主档案快照、Zep 图谱检索和治理过滤链路。
+  - 用 JSON 结构模拟传给智能体的 Context Pack。
 
-## 功能特性
+- **治理审计**
+  - 展示授权范围、敏感信息处理、经营风险和来源追溯。
+  - 强调隐私、来源、有效期和租户隔离。
 
-- **视觉图谱画布**：主区域展示大理主题的生成式地图/图鉴页面。
-- **点击热点导航**：地图上的可点击区域会触发下一层页面或概念分支。
-- **草稿生成反馈**：使用点击水波、loading chip 模拟“先出草稿、再出高清”的 AI 生成流程。
-- **右侧详情面板**：展示所选主题的说明、事实笔记、来源置信度和推荐下一步。
-- **底部历史轨**：用缩略图记录已生成/已访问页面，便于回跳。
-- **提示词入口**：预设大理 2 日路线、洱海生态廊道、喜洲白族建筑等快捷探索主题。
-- **响应式布局**：桌面端为画布 + 详情面板，移动端收敛为单列浏览体验。
+## Mock 数据范围
+
+项目中内置了 5 个中文企业用户样例：
+
+| 用户 | 公司 | 角色 | 生命周期 | 核心场景 |
+| --- | --- | --- | --- | --- |
+| 李思睿 | 北京智云科技有限公司 | 客户成功经理 | 活跃用户 | 报表导出、续费价值回顾 |
+| 王宇航 | 上海云途数字科技 | 产品负责人 | 沉睡用户 | 行业案例、ROI、复访唤醒 |
+| 陈佳怡 | 广州袋鼠未来信息技术 | 运营专员 | 活跃用户 | 增长运营、标签体系、自动化触达 |
+| 刘子墨 | 深圳星海互联科技 | 研发工程师 | 流失风险 | API 接入、权限隔离、SDK 鉴权 |
+| 周雨欣 | 杭州微光科技有限公司 | 市场经理 | 沉睡用户 | 活动模板、标签复盘、邮件触达 |
+
+Mock 数据源包括：
+
+- 飞书群聊
+- 企业微信
+- 钉钉工作台
+- CRM
+- 工单系统
+- 产品埋点中心
+- 产品帮助中心
+- 接入日志
+- 腾讯会议
+
+## 产品架构假设
+
+```text
+主档案库 / CRM / CDP
+        │
+        │  权威字段：身份、公司、生命周期、套餐、权限、续费窗口
+        ▼
+Zep User Graph
+        │
+        │  动态事实：偏好、意图、行为、关系、有效期、来源
+        ▼
+Context Pack
+        │
+        │  面向智能体的短上下文：Persona + 近期意图 + 证据 + 治理规则
+        ▼
+Agent / 客户成功助手 / 产品运营助手
+```
+
+建议定位：
+
+- **主档案库**：继续作为 source of truth，保存权威字段。
+- **Zep User Graph**：作为动态画像和上下文理解层，保存可变化、可追溯、带时间语义的用户事实。
+- **Context Pack**：作为智能体输入层，把主档案字段、Zep 检索结果和治理规则压缩成短上下文。
+
+## 目录结构
+
+```text
+zep-user-profile-system/
+├── docs/
+│   └── screenshots/
+│       ├── zep-profile-persona-intent-concept.png
+│       ├── zep-profile-persona-intent-desktop.png
+│       ├── zep-profile-persona-intent-desktop-scrolled.png
+│       ├── zep-profile-persona-intent-mobile.png
+│       └── zep-profile-persona-intent-mobile-scrolled.png
+├── src/
+│   ├── App.jsx        # Mock 数据、状态、组件和核心交互
+│   ├── main.jsx       # React 入口
+│   └── styles.css     # 中文企业 SaaS 视觉系统与响应式样式
+├── index.html
+├── package.json
+└── README.md
+```
 
 ## 技术栈
 
 | 层级 | 技术 |
 | --- | --- |
-| 构建 | [Vite](https://vite.dev/) |
-| UI | [React](https://react.dev/) |
-| 图标 | [lucide-react](https://lucide.dev/) |
+| 构建工具 | Vite |
+| UI 框架 | React |
+| 图标 | lucide-react |
 | 样式 | 原生 CSS + CSS variables |
-| 数据 | 本地静态页面元数据 |
-
-项目目前不依赖后端服务，也不需要数据库。
+| 数据 | 本地 Mock 数据 |
+| 部署形态 | 静态前端应用 |
 
 ## 快速开始
 
@@ -77,10 +185,10 @@ npm install
 npm run dev
 ```
 
-打开 Vite 输出的本地地址，通常是：
+Vite 会输出本地地址，默认类似：
 
 ```text
-http://localhost:5174/
+http://localhost:5175/
 ```
 
 构建生产版本：
@@ -95,88 +203,49 @@ npm run build
 npm run preview
 ```
 
-## 项目结构
+## 已验证内容
 
-```text
-dali-flipbook/
-├── docs/
-│   ├── flipbook-dali-research.md       # Flipbook 调研与大理资料整理
-│   └── screenshots/                    # README 展示截图
-│       ├── desktop-overview.png
-│       └── mobile-overview.png
-├── public/
-│   └── atlas/                          # 生成式视觉图谱资产
-│       ├── bai-tiedye.png
-│       ├── cangshan-ancient-city.png
-│       ├── dali-overview.png
-│       └── erhai.png
-├── src/
-│   ├── App.jsx                         # 页面数据、交互状态和主 UI
-│   ├── main.jsx                        # React 入口
-│   └── styles.css                      # 全局视觉系统和响应式样式
-├── index.html
-├── package.json
-└── README.md
-```
+当前版本已做过以下验证：
 
-## 交互实现说明
+- `npm run build` 构建通过。
+- 桌面 1440 × 900 截图检查通过。
+- 移动端 390 × 844 截图检查通过。
+- 默认页无水平溢出。
+- 默认页包含「长期画像 Persona」「近期行为与意图」「智能行动建议」。
+- 「画像图谱」Tab 可正常切换。
+- 「新增信号」可写入 Mock fact，并更新上下文摘要。
+- 切换“刘子墨”等风险用户后，近期意图和行动建议会随用户变化。
 
-当前版本把“AI 生成浏览器”的关键链路拆成了可前端模拟的结构：
+## 后续 PoC 方向
 
-- `src/App.jsx` 中的 `pages` 保存每个视觉页的标题、图片、热点坐标、事实笔记、来源置信度和推荐分支。
-- 每个 hotspot 是一个绝对定位按钮，坐标以百分比写在页面元数据中。
-- 点击 hotspot 后调用 `explore(targetId, point)`。
-- `explore` 会先更新点击位置和草稿生成状态，再在短延迟后切换到目标页面。
-- 如果目标分支还没有完整视觉页，就只在右侧面板展示概念分支，不强行跳转。
+1. **接入真实 Zep Cloud**
+   - 用 Zep SDK 替换本地 Mock 数据。
+   - 将 `thread.add_messages`、`graph.add` 和 `thread.get_user_context` 接入真实链路。
 
-这使得后续接真实 AI 后端时，可以自然替换为：
+2. **接入主档案库**
+   - CRM / CDP / 用户中心作为 source of truth。
+   - Zep 只存动态上下文、偏好、意图和可追溯事实。
 
-1. 检索大理资料和官方来源。
-2. 生成结构化页面 spec。
-3. 根据 spec 生成视觉图谱图片。
-4. 返回图片、热点区域、事实引用和下一步分支。
+3. **建立画像 Schema**
+   - 定义 Persona 维度：角色、决策风格、价值驱动、约束、偏好渠道。
+   - 定义意图维度：当前意图、阶段、紧急度、置信度、下一步动作。
 
-## 资料来源
+4. **增加评测闭环**
+   - 对比“只用主档案字段”和“主档案 + Zep 上下文”的 Agent 回复质量。
+   - 评估准确率、响应延迟、token 使用量、来源可追溯性。
 
-调研文档见：[docs/flipbook-dali-research.md](docs/flipbook-dali-research.md)
-
-主要参考主题：
-
-- 大理市地理位置、苍山洱海格局。
-- 大理古城、喜洲、龙尾关等历史文化街区。
-- 洱海生态廊道、湖岸村落和骑行路线。
-- 周城/喜洲白族扎染工艺。
-
-主要官方来源：
-
-- [大理市概况](https://www.yndali.gov.cn/dlsrmzf/c103380/pc/content/1981555722914205696/content_1981555722914205696.html)
-- [大理旅游资源](https://www.yndali.gov.cn/dlsrmzf/c103380/pc/content/1985989376943951872/content_1985989376943951872.html)
-- [洱海官方旅游页](https://www.dali.gov.cn/dlzrmzf/c101724/pc/content/1968886945315655680/content_1968886945315655680.html)
-- [苍山官方旅游页](https://www.dali.gov.cn/dlzrmzf/c101724/pc/content/1968887167324360704/content_1968887167324360704.html)
-- [白族扎染故事](https://www.dali.gov.cn/dlzrmzf/c101725/pc/content/1968887141365813248/content_1968887141365813248.html)
-
-## 后续路线图
-
-- 接入真实图像生成 API，将静态视觉页替换为实时生成。
-- 增加 RAG 检索层，为每张视觉页生成真实引用。
-- 使用视觉模型理解非热点区域点击。
-- 为每个生成节点提供可分享 URL。
-- 增加 WebSocket/MediaSource 视频流过渡。
-- 增加真实旅行路线规划和导出视觉行程单。
-- 支持更多目的地，形成多城市视觉图谱模板。
+5. **治理与权限**
+   - 增加租户隔离、PII 脱敏、来源过滤、过期事实剔除。
+   - 为每条事实记录来源、有效期和撤销逻辑。
 
 ## 当前限制
 
-- 视觉页是静态图片，尚未实时生成。
-- 点击识别依赖预设 hotspot，而不是视觉模型。
-- 来源置信度是原型展示数据，不是实时计算结果。
-- 涉及票价、开放时间、天气、交通和预约的信息需要上线前重新验证。
-- 目前还没有添加 `LICENSE` 文件；公开仓库不等于自动授权复用。
+- 仅为前端 Mock 原型，不包含真实后端。
+- 没有真实调用 Zep Cloud、Graphiti 或任何 LLM API。
+- 用户事实、意图置信度、行动建议均为本地模拟。
+- 图谱布局为前端静态计算，不代表真实 Zep Graph 可视化结果。
+- README 中的截图来自本地开发环境。
 
-## 开发约定
+## License
 
-- UI 文本、按钮、面板和控件尽量保留在 React/CSS 中，避免全部烘焙进图片。
-- 生成式图谱资产放在 `public/atlas/`。
-- README 展示截图放在 `docs/screenshots/`。
-- `artifacts/`、`dist/`、`node_modules/` 不进入版本库。
-
+当前仓库未添加开源许可证。公开仓库不等于自动授权复用；如需复用，请先补充 LICENSE。
