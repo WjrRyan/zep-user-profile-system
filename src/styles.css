@@ -188,6 +188,7 @@ kbd {
 }
 
 .toolbar-actions button {
+  min-width: 0;
   padding: 0 14px;
 }
 
@@ -740,11 +741,20 @@ kbd {
   }
 
   .toolbar-actions {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
     width: 100%;
   }
 
   .toolbar-actions button {
-    flex: 1 1 0;
+    width: 100%;
+    padding-inline: 10px;
+  }
+
+  .toolbar-actions button span {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
   }
 
   .workspace {
