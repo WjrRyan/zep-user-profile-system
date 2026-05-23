@@ -1,0 +1,526 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>AI Memory 深度研究</title>
+    <meta
+      name="description"
+      content="系统梳理 AI Memory 的概念、记忆类型、架构模式、主流框架、评测方法与治理风险。"
+    />
+    <link rel="stylesheet" href="./styles.css" />
+  </head>
+  <body>
+    <div class="progress" aria-hidden="true"><span id="progressBar"></span></div>
+
+    <header class="site-header">
+      <a class="brand" href="#top" aria-label="回到顶部">
+        <span class="brand-mark">M</span>
+        <span>AI Memory 研究站</span>
+      </a>
+      <button class="menu-button" type="button" aria-expanded="false" aria-controls="siteNav">
+        <span></span>
+        <span></span>
+        <span></span>
+      </button>
+      <nav id="siteNav" class="site-nav" aria-label="页面导航">
+        <a href="#thesis">结论</a>
+        <a href="#taxonomy">分类</a>
+        <a href="#patterns">架构</a>
+        <a href="#frameworks">框架</a>
+        <a href="#evaluation">评测</a>
+        <a href="#governance">治理</a>
+        <a href="#sources">来源</a>
+      </nav>
+    </header>
+
+    <main id="top">
+      <section class="hero" aria-labelledby="heroTitle">
+        <img class="hero-bg" src="./assets/ai-memory-concept.png" alt="" />
+        <div class="hero-grid">
+          <div class="hero-copy">
+            <p class="dateline">资料更新：2026-05-23</p>
+            <h1 id="heroTitle">
+              <span>AI Memory</span>
+              <span>深度研究</span>
+            </h1>
+            <p class="hero-lede">
+              AI Memory 不是把聊天记录塞进向量库，而是一套让智能体跨会话保留事实、经历、偏好、技能和决策依据的系统工程。
+            </p>
+            <div class="hero-actions" aria-label="快速跳转">
+              <a href="#frameworks">查看框架对比</a>
+              <a href="#decision">按场景选型</a>
+            </div>
+          </div>
+
+          <div class="memory-flow" aria-label="AI Memory 生命周期">
+            <div class="flow-step" style="--accent: var(--cyan)">
+              <strong>01 Observe</strong>
+              <span>对话、工具调用、文件、环境事件</span>
+            </div>
+            <div class="flow-step" style="--accent: var(--mint)">
+              <strong>02 Extract</strong>
+              <span>事实、偏好、实体、失败模式</span>
+            </div>
+            <div class="flow-step" style="--accent: var(--green)">
+              <strong>03 Store</strong>
+              <span>JSON、向量、图谱、日志、文件</span>
+            </div>
+            <div class="flow-step" style="--accent: var(--amber)">
+              <strong>04 Retrieve</strong>
+              <span>语义检索、图遍历、过滤、重排</span>
+            </div>
+            <div class="flow-step" style="--accent: var(--blue)">
+              <strong>05 Inject</strong>
+              <span>压缩进上下文、工具、系统提示</span>
+            </div>
+            <div class="flow-step" style="--accent: var(--coral)">
+              <strong>06 Update</strong>
+              <span>合并、冲突解决、遗忘、审计</span>
+            </div>
+          </div>
+        </div>
+        <div class="hero-metrics" aria-label="研究覆盖范围">
+          <span><strong>10+</strong> 主流实现</span>
+          <span><strong>8</strong> 记忆类型</span>
+          <span><strong>6</strong> 架构模式</span>
+          <span><strong>20+</strong> 参考来源</span>
+        </div>
+      </section>
+
+      <section id="thesis" class="band light-band">
+        <div class="section-head">
+          <span class="section-number">01</span>
+          <div>
+            <h2>核心结论</h2>
+            <p>AI Memory 的关键问题不是“存哪里”，而是“什么值得存、何时更新、怎样召回、谁能控制”。</p>
+          </div>
+        </div>
+        <div class="thesis-grid">
+          <article>
+            <span>01</span>
+            <h3>Memory 是 Context Engineering 的持久层</h3>
+            <p>短期上下文负责当前任务，长期记忆负责跨线程延续。真正的系统会把写入、压缩、召回和注入作为独立策略。</p>
+          </article>
+          <article>
+            <span>02</span>
+            <h3>“记住一切”通常是坏设计</h3>
+            <p>原始日志会带来噪声、隐私、延迟和成本。可复用的记忆应当经过抽取、去重、冲突处理和来源标注。</p>
+          </article>
+          <article>
+            <span>03</span>
+            <h3>向量检索只是其中一层</h3>
+            <p>向量适合模糊召回，但弱于时间、关系、版本和可解释更新。图谱、结构化状态和审计日志在生产场景里同样重要。</p>
+          </article>
+          <article>
+            <span>04</span>
+            <h3>好记忆要有写入纪律</h3>
+            <p>Hot path 写入响应快但容易误存；后台整理更稳但有延迟。成熟系统常把即时候选记忆和异步巩固分开。</p>
+          </article>
+          <article>
+            <span>05</span>
+            <h3>评测不能只看 Recall</h3>
+            <p>还要测多会话推理、时间推理、知识更新、拒答、冲突处理、用户控制和错误记忆率。</p>
+          </article>
+          <article>
+            <span>06</span>
+            <h3>产品记忆必须可被用户治理</h3>
+            <p>保存、引用、删除、临时会话、租户隔离和可审计来源，是从 demo 到可信系统的分水岭。</p>
+          </article>
+        </div>
+      </section>
+
+      <section id="taxonomy" class="band">
+        <div class="section-head">
+          <span class="section-number">02</span>
+          <div>
+            <h2>记忆类型</h2>
+            <p>把 memory 拆开以后，架构选择会清楚很多。不同类型需要不同的存储、更新和注入方式。</p>
+          </div>
+        </div>
+
+        <div class="taxonomy-grid">
+          <article class="memory-card cyan">
+            <h3>Working Memory</h3>
+            <p>当前任务的消息、工具结果、临时变量和草稿。通常由线程状态或 checkpoint 管理。</p>
+            <span>scope.thread</span>
+          </article>
+          <article class="memory-card mint">
+            <h3>Semantic Memory</h3>
+            <p>稳定事实和用户画像，例如姓名、偏好、组织知识、实体属性。</p>
+            <span>fact.profile</span>
+          </article>
+          <article class="memory-card green">
+            <h3>Episodic Memory</h3>
+            <p>“发生过什么”的事件序列，包含时间、参与者、上下文和证据。</p>
+            <span>event.timeline</span>
+          </article>
+          <article class="memory-card amber">
+            <h3>Procedural Memory</h3>
+            <p>做事方法、规则、工作流、失败教训。对 coding agent 和自动化 agent 特别关键。</p>
+            <span>skill.rule</span>
+          </article>
+          <article class="memory-card blue">
+            <h3>Reflective Memory</h3>
+            <p>对经历的总结、原则更新、自我批评和下一次行动策略。</p>
+            <span>lesson.meta</span>
+          </article>
+          <article class="memory-card coral">
+            <h3>Preference Memory</h3>
+            <p>用户明确或隐含偏好。必须区分“永久偏好”和“当下偏好”。</p>
+            <span>user.preference</span>
+          </article>
+          <article class="memory-card violet">
+            <h3>Archival Memory</h3>
+            <p>海量外部资料、老会话、知识库和文件索引，通常不常驻上下文。</p>
+            <span>store.archive</span>
+          </article>
+          <article class="memory-card red">
+            <h3>Governance Memory</h3>
+            <p>谁写入、谁读过、是否过期、是否被用户删除。生产系统不能省略。</p>
+            <span>audit.policy</span>
+          </article>
+        </div>
+      </section>
+
+      <section id="patterns" class="band light-band">
+        <div class="section-head">
+          <span class="section-number">03</span>
+          <div>
+            <h2>架构模式</h2>
+            <p>AI Memory 从简单到复杂，大致是从“保存上下文”走向“管理可演化的世界模型”。</p>
+          </div>
+        </div>
+
+        <div class="pattern-board">
+          <article class="pattern">
+            <h3>Context Window</h3>
+            <p>只保留当前消息和最近历史。实现最简单，但跨会话归零。</p>
+            <ul>
+              <li>适合一次性问答、低风险任务</li>
+              <li>不适合个性化和长期协作</li>
+            </ul>
+          </article>
+          <article class="pattern">
+            <h3>Summary Buffer</h3>
+            <p>当上下文变长时，把旧消息压缩成摘要。</p>
+            <ul>
+              <li>成本低，适合长会话</li>
+              <li>会丢细节，摘要错误会累积</li>
+            </ul>
+          </article>
+          <article class="pattern">
+            <h3>RAG Memory</h3>
+            <p>把记忆片段或事实嵌入向量库，按查询检索后注入。</p>
+            <ul>
+              <li>适合模糊召回和知识库扩展</li>
+              <li>弱于冲突、时间和版本语义</li>
+            </ul>
+          </article>
+          <article class="pattern">
+            <h3>Structured Profile</h3>
+            <p>把用户、项目、任务状态写成可验证字段。</p>
+            <ul>
+              <li>适合偏好、权限、进度、业务实体</li>
+              <li>需要 schema 和写入规则</li>
+            </ul>
+          </article>
+          <article class="pattern">
+            <h3>Temporal Graph</h3>
+            <p>将事实、关系和事件建成带时间的图，支持更新和多跳推理。</p>
+            <ul>
+              <li>适合动态事实和关系网络</li>
+              <li>索引与调试成本更高</li>
+            </ul>
+          </article>
+          <article class="pattern">
+            <h3>Agent-Managed Memory</h3>
+            <p>让 agent 通过工具主动写入、搜索、合并记忆。</p>
+            <ul>
+              <li>适合长期自治 agent</li>
+              <li>必须防止误写入和记忆污染</li>
+            </ul>
+          </article>
+        </div>
+      </section>
+
+      <section id="frameworks" class="band dark-band">
+        <div class="section-head invert">
+          <span class="section-number">04</span>
+          <div>
+            <h2>主流框架与平台对比</h2>
+            <p>这里把“agent 框架里的 memory”、“专门 memory API”、“图谱/数据库型 memory”分开看。</p>
+          </div>
+        </div>
+
+        <div class="filter-row" aria-label="框架筛选">
+          <button class="filter active" type="button" data-filter="all">全部</button>
+          <button class="filter" type="button" data-filter="framework">Agent 框架</button>
+          <button class="filter" type="button" data-filter="api">Memory API</button>
+          <button class="filter" type="button" data-filter="graph">图谱型</button>
+          <button class="filter" type="button" data-filter="infra">基础设施</button>
+        </div>
+
+        <div class="table-wrap">
+          <table class="framework-table">
+            <thead>
+              <tr>
+                <th>方案</th>
+                <th>定位</th>
+                <th>核心模型</th>
+                <th>最适合</th>
+                <th>主要代价</th>
+                <th>成熟度</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr data-type="framework">
+                <th>LangGraph / LangChain</th>
+                <td>Agent 状态与长期存储</td>
+                <td>线程 checkpoint + namespace/key JSON store</td>
+                <td>自定义 agent、可控工作流、工具化读写</td>
+                <td>抽取、巩固、治理通常要自己搭</td>
+                <td>高</td>
+              </tr>
+              <tr data-type="framework">
+                <th>Letta / MemGPT</th>
+                <td>有状态 agent runtime</td>
+                <td>Core memory + archival / recall memory，agent 自管理</td>
+                <td>长期陪伴、自治 agent、上下文分页</td>
+                <td>运行时绑定更强，调试 agent 写入策略要花时间</td>
+                <td>中高</td>
+              </tr>
+              <tr data-type="api">
+                <th>Mem0</th>
+                <td>托管或 OSS 记忆层</td>
+                <td>add/search/update/delete，按 user/session/agent 过滤</td>
+                <td>快速给产品接入用户偏好和会话事实</td>
+                <td>抽取质量、隐私边界和可解释性要评估</td>
+                <td>中高</td>
+              </tr>
+              <tr data-type="graph">
+                <th>Zep / Graphiti</th>
+                <td>时间知识图谱 memory</td>
+                <td>事件、事实、实体关系和双时间语义</td>
+                <td>关系会变化的业务系统、客户历史、GraphRAG</td>
+                <td>图谱构建、更新和查询策略更复杂</td>
+                <td>中高</td>
+              </tr>
+              <tr data-type="graph">
+                <th>Cognee</th>
+                <td>图 + 向量 + 关系型记忆引擎</td>
+                <td>session memory 与 permanent graph memory</td>
+                <td>文档密集型 agent、可引用知识、MCP / LangGraph 集成</td>
+                <td>需要设计数据管道和本体约束</td>
+                <td>中</td>
+              </tr>
+              <tr data-type="framework">
+                <th>LlamaIndex</th>
+                <td>RAG / agent 记忆组件</td>
+                <td>FIFO short-term + memory blocks</td>
+                <td>已有 LlamaIndex RAG 系统，想加事实抽取或向量记忆</td>
+                <td>偏应用组件，治理和多租户需外接</td>
+                <td>中高</td>
+              </tr>
+              <tr data-type="framework">
+                <th>AutoGen</th>
+                <td>多 agent 框架 memory 接口</td>
+                <td>Memory protocol，query/add/update_context</td>
+                <td>多 agent 原型、RAG agent、ChromaDB 记忆</td>
+                <td>协议简单，质量取决于自定义 store</td>
+                <td>中</td>
+              </tr>
+              <tr data-type="infra">
+                <th>OpenAI APIs / ChatGPT Memory</th>
+                <td>会话状态与产品级个人记忆</td>
+                <td>Conversations / previous_response_id；ChatGPT saved memories</td>
+                <td>状态化 API 交互，或理解产品记忆设计范式</td>
+                <td>API conversation state 不等于完整长期 memory layer</td>
+                <td>高</td>
+              </tr>
+              <tr data-type="infra">
+                <th>Redis Agent Memory</th>
+                <td>低延迟数据层</td>
+                <td>JSON + vector + metadata filters + TTL</td>
+                <td>高并发、需要缓存和结构化状态的生产系统</td>
+                <td>要自行搭抽取和策略层</td>
+                <td>高</td>
+              </tr>
+              <tr data-type="api">
+                <th>Supermemory</th>
+                <td>托管 context / memory API</td>
+                <td>用户画像、动态事实、文档检索和 hybrid search</td>
+                <td>想把 memory、RAG、连接器整合成单层 API</td>
+                <td>平台依赖和数据驻留策略要提前确认</td>
+                <td>中</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <section id="decision" class="band light-band">
+        <div class="section-head">
+          <span class="section-number">05</span>
+          <div>
+            <h2>按场景选型</h2>
+            <p>选择 memory 方案时，先问业务需要哪一种“连续性”。</p>
+          </div>
+        </div>
+
+        <div class="decision-layout">
+          <div class="usecase-list" role="tablist" aria-label="选择应用场景">
+            <button class="usecase active" type="button" data-case="personal" role="tab" aria-selected="true">
+              个人助手 / 陪伴
+            </button>
+            <button class="usecase" type="button" data-case="coding" role="tab" aria-selected="false">
+              Coding Agent
+            </button>
+            <button class="usecase" type="button" data-case="support" role="tab" aria-selected="false">
+              客服 / CRM
+            </button>
+            <button class="usecase" type="button" data-case="enterprise" role="tab" aria-selected="false">
+              企业知识 agent
+            </button>
+            <button class="usecase" type="button" data-case="sim" role="tab" aria-selected="false">
+              多 agent 仿真
+            </button>
+          </div>
+          <article class="recommendation" id="recommendation" aria-live="polite">
+            <span>推荐组合</span>
+            <h3>Mem0 或 Supermemory + 结构化偏好表 + 用户可管理记忆</h3>
+            <p>
+              个人助手最怕“记错人”和“忘不掉”。先把偏好、长期目标和敏感项建成可编辑 profile，再用语义检索补充近期经历。
+            </p>
+            <ul>
+              <li>必须有：记忆查看、删除、临时会话、敏感信息过滤。</li>
+              <li>谨慎使用：自动保存用户隐私、永久化一次性偏好。</li>
+            </ul>
+          </article>
+        </div>
+      </section>
+
+      <section id="evaluation" class="band">
+        <div class="section-head">
+          <span class="section-number">06</span>
+          <div>
+            <h2>评测方法</h2>
+            <p>当前公开 benchmark 仍在快速演化，适合作为诊断工具，不宜直接当成生产质量保证。</p>
+          </div>
+        </div>
+
+        <div class="eval-grid">
+          <article>
+            <h3>LongMemEval</h3>
+            <p>覆盖信息抽取、多会话推理、时间推理、知识更新和拒答。适合测试聊天助手的长期交互记忆。</p>
+            <a href="https://arxiv.org/abs/2410.10813" target="_blank" rel="noreferrer">arXiv 2410.10813</a>
+          </article>
+          <article>
+            <h3>LoCoMo</h3>
+            <p>使用很长的多会话对话，考察 QA、事件总结和多模态对话。它强调时间和 persona/event grounding。</p>
+            <a href="https://aclanthology.org/2024.acl-long.747/" target="_blank" rel="noreferrer">ACL 2024</a>
+          </article>
+          <article>
+            <h3>LongMemEval-V2</h3>
+            <p>面向 web agent 的环境经验记忆，新增工作流、状态变化、环境陷阱和前提意识。</p>
+            <a href="https://arxiv.org/abs/2605.12493" target="_blank" rel="noreferrer">arXiv 2605.12493</a>
+          </article>
+        </div>
+
+        <div class="score-strip" aria-label="生产评估指标">
+          <span>retrieval relevance</span>
+          <span>temporal correctness</span>
+          <span>update accuracy</span>
+          <span>false-memory rate</span>
+          <span>privacy isolation</span>
+          <span>latency budget</span>
+          <span>source traceability</span>
+        </div>
+      </section>
+
+      <section id="governance" class="band light-band">
+        <div class="section-head">
+          <span class="section-number">07</span>
+          <div>
+            <h2>风险清单与治理建议</h2>
+            <p>Memory 会让 agent 更有连续性，也会把错误、隐私和攻击持久化。</p>
+          </div>
+        </div>
+
+        <div class="risk-grid">
+          <article>
+            <h3>错误记忆</h3>
+            <p>把猜测、玩笑、过期事实写入长期记忆。应区分事实、推断、偏好和临时上下文。</p>
+          </article>
+          <article>
+            <h3>记忆污染</h3>
+            <p>Prompt injection 可以诱导 agent 保存恶意指令。写入前要做来源、权限和意图检查。</p>
+          </article>
+          <article>
+            <h3>越权召回</h3>
+            <p>跨用户、跨组织、跨项目检索混淆。必须按 tenant/user/project/session 分区并测试隔离。</p>
+          </article>
+          <article>
+            <h3>陈旧冲突</h3>
+            <p>用户偏好、业务事实和项目状态会变。要保留时间戳、版本、置信度和更新规则。</p>
+          </article>
+          <article>
+            <h3>不可解释</h3>
+            <p>无法说明为什么想起某条记忆，会降低信任。召回结果应可追溯到源消息或文档。</p>
+          </article>
+          <article>
+            <h3>成本失控</h3>
+            <p>过度检索会增加 token、延迟和模型调用。需要注入预算、缓存和质量门槛。</p>
+          </article>
+        </div>
+      </section>
+
+      <section id="sources" class="band source-band">
+        <div class="section-head">
+          <span class="section-number">08</span>
+          <div>
+            <h2>参考来源</h2>
+            <p>优先选用官方文档、论文和维护中的项目资料。厂商 benchmark 只作为线索，不作为单独结论。</p>
+          </div>
+        </div>
+
+        <div class="source-columns">
+          <div>
+            <h3>论文与评测</h3>
+            <a href="https://arxiv.org/abs/2310.08560" target="_blank" rel="noreferrer">MemGPT: Towards LLMs as Operating Systems</a>
+            <a href="https://arxiv.org/abs/2304.03442" target="_blank" rel="noreferrer">Generative Agents</a>
+            <a href="https://arxiv.org/abs/2410.10813" target="_blank" rel="noreferrer">LongMemEval</a>
+            <a href="https://aclanthology.org/2024.acl-long.747/" target="_blank" rel="noreferrer">LoCoMo / ACL 2024</a>
+            <a href="https://arxiv.org/abs/2605.12493" target="_blank" rel="noreferrer">LongMemEval-V2</a>
+            <a href="https://arxiv.org/abs/2501.13956" target="_blank" rel="noreferrer">Zep Temporal Knowledge Graph Architecture</a>
+          </div>
+          <div>
+            <h3>框架文档</h3>
+            <a href="https://docs.langchain.com/oss/javascript/concepts/memory" target="_blank" rel="noreferrer">LangGraph memory concepts</a>
+            <a href="https://docs.langchain.com/oss/python/langchain/long-term-memory" target="_blank" rel="noreferrer">LangChain long-term memory</a>
+            <a href="https://docs.letta.com/guides/agents/memory" target="_blank" rel="noreferrer">Letta memory overview</a>
+            <a href="https://docs.mem0.ai/core-concepts/memory-operations" target="_blank" rel="noreferrer">Mem0 memory operations</a>
+            <a href="https://help.getzep.com/v2/understanding-the-graph" target="_blank" rel="noreferrer">Zep graph documentation</a>
+            <a href="https://docs.llamaindex.ai/en/stable/module_guides/deploying/agents/memory/" target="_blank" rel="noreferrer">LlamaIndex memory</a>
+          </div>
+          <div>
+            <h3>平台与基础设施</h3>
+            <a href="https://microsoft.github.io/autogen/dev/user-guide/agentchat-user-guide/memory.html" target="_blank" rel="noreferrer">AutoGen Memory and RAG</a>
+            <a href="https://docs.cognee.ai/guides/agent-memory-quickstart" target="_blank" rel="noreferrer">Cognee agent memory quickstart</a>
+            <a href="https://supermemory.ai/docs/intro" target="_blank" rel="noreferrer">Supermemory overview</a>
+            <a href="https://redis.io/resources/redis-whitepaper-ai-agent-memory.pdf" target="_blank" rel="noreferrer">Redis developer guide to agent memory</a>
+            <a href="https://platform.openai.com/docs/guides/conversation-state?api-mode=responses" target="_blank" rel="noreferrer">OpenAI conversation state</a>
+            <a href="https://help.openai.com/en/articles/8590148-memory-faq" target="_blank" rel="noreferrer">OpenAI ChatGPT Memory FAQ</a>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <footer class="site-footer">
+      <p>AI Memory 深度研究站 · 静态研究网站 · 2026-05-23</p>
+      <a href="#top">回到顶部</a>
+    </footer>
+
+    <script src="./script.js"></script>
+  </body>
+</html>
