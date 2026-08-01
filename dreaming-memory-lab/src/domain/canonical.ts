@@ -31,18 +31,78 @@ function isArrayIndex(key: string, length: number): boolean {
   );
 }
 
-function describeNonPlainObject(value: object): string {
-  const prototype = Object.getPrototypeOf(value);
-
+function describeNonPlainPrototype(prototype: object | null): string {
   if (prototype === null) {
     return "object with null prototype";
   }
 
-  const constructorName = prototype.constructor?.name;
-  return constructorName ? `${constructorName} instance` : "non-plain object";
+  if (prototype === Date.prototype) return "Date instance";
+  if (prototype === Map.prototype) return "Map instance";
+
+  return "class instance or non-plain object";
 }
 
-function canonicalizeArray(value: unknown[], path: string): string {
+function getOwnDescriptor(
+  value: object,
+  key: PropertyKey,
+  path: string,
+): PropertyDescriptor {
+  const descriptor = Object.getOwnPropertyDescriptor(value, key);
+
+  if (descriptor === undefined) {
+    fail(path, "own property descriptor is unavailable");
+  }
+
+  return descriptor;
+}
+
+function readEnumerableDataDescriptor(
+  descriptor: PropertyDescriptor,
+  path: string,
+): unknown {
+  if (!Object.prototype.hasOwnProperty.call(descriptor, "value")) {
+    fail(path, "accessor properties are not supported");
+  }
+
+  if (!descriptor.enumerable) {
+    fail(path, "property must be enumerable");
+  }
+
+  return descriptor.value;
+}
+
+type ActiveContainers = WeakMap<object, string>;
+
+function serializeActiveContainer(
+  value: object,
+  path: string,
+  active: ActiveContainers,
+  serialize: () => string,
+): string {
+  const firstPath = active.get(value);
+
+  if (firstPath !== undefined) {
+    fail(path, `circular reference detected; first seen at ${firstPath}`);
+  }
+
+  active.set(value, path);
+
+  try {
+    return serialize();
+  } finally {
+    active.delete(value);
+  }
+}
+
+function canonicalizeArray(
+  value: unknown[],
+  path: string,
+  active: ActiveContainers,
+): string {
+  const lengthDescriptor = getOwnDescriptor(value, "length", path);
+  const length = lengthDescriptor.value as number;
+  const elements = new Map<number, PropertyDescriptor>();
+
   for (const key of Reflect.ownKeys(value)) {
     if (key === "length") continue;
 
@@ -50,24 +110,39 @@ function canonicalizeArray(value: unknown[], path: string): string {
       fail(path, `symbol key ${String(key)} is not supported on an array`);
     }
 
-    if (!isArrayIndex(key, value.length)) {
+    const itemPath = isArrayIndex(key, length)
+      ? `${path}[${key}]`
+      : appendPropertyPath(path, key);
+    const descriptor = getOwnDescriptor(value, key, itemPath);
+    readEnumerableDataDescriptor(descriptor, itemPath);
+
+    if (!isArrayIndex(key, length)) {
       fail(
-        appendPropertyPath(path, key),
+        itemPath,
         `array property ${serializeAtom(key)} is not supported`,
       );
     }
+
+    elements.set(Number(key), descriptor);
   }
 
   const items: string[] = [];
 
-  for (let index = 0; index < value.length; index += 1) {
+  for (let index = 0; index < length; index += 1) {
     const itemPath = `${path}[${index}]`;
+    const descriptor = elements.get(index);
 
-    if (!Object.prototype.hasOwnProperty.call(value, index)) {
+    if (descriptor === undefined) {
       fail(itemPath, "sparse arrays are not supported");
     }
 
-    items.push(canonicalizeAt(value[index], itemPath));
+    items.push(
+      canonicalizeAt(
+        readEnumerableDataDescriptor(descriptor, itemPath),
+        itemPath,
+        active,
+      ),
+    );
   }
 
   return `[${items.join(",")}]`;
@@ -76,21 +151,13 @@ function canonicalizeArray(value: unknown[], path: string): string {
 function canonicalizeObject(
   value: Record<string, unknown>,
   path: string,
+  active: ActiveContainers,
 ): string {
   const keys: string[] = [];
 
   for (const key of Reflect.ownKeys(value)) {
     if (typeof key === "symbol") {
       fail(path, `symbol key ${String(key)} is not supported`);
-    }
-
-    const descriptor = Object.getOwnPropertyDescriptor(value, key);
-
-    if (!descriptor?.enumerable) {
-      fail(
-        appendPropertyPath(path, key),
-        "object property must be enumerable",
-      );
     }
 
     keys.push(key);
@@ -101,12 +168,18 @@ function canonicalizeObject(
   return `{${keys
     .map((key) => {
       const itemPath = appendPropertyPath(path, key);
-      return `${serializeAtom(key)}:${canonicalizeAt(value[key], itemPath)}`;
+      const descriptor = getOwnDescriptor(value, key, itemPath);
+      const item = readEnumerableDataDescriptor(descriptor, itemPath);
+      return `${serializeAtom(key)}:${canonicalizeAt(item, itemPath, active)}`;
     })
     .join(",")}}`;
 }
 
-function canonicalizeAt(value: unknown, path: string): string {
+function canonicalizeAt(
+  value: unknown,
+  path: string,
+  active: ActiveContainers,
+): string {
   if (value === null) return "null";
 
   if (typeof value === "boolean") return value ? "true" : "false";
@@ -122,25 +195,31 @@ function canonicalizeAt(value: unknown, path: string): string {
   }
 
   if (Array.isArray(value)) {
-    return canonicalizeArray(value, path);
+    return serializeActiveContainer(value, path, active, () =>
+      canonicalizeArray(value, path, active),
+    );
   }
 
   if (typeof value === "object") {
-    if (Object.getPrototypeOf(value) !== Object.prototype) {
+    const prototype = Object.getPrototypeOf(value);
+
+    if (prototype !== Object.prototype) {
       fail(
         path,
-        `${describeNonPlainObject(value)} is not supported; prototype must be Object.prototype`,
+        `${describeNonPlainPrototype(prototype)} is not supported; prototype must be Object.prototype`,
       );
     }
 
-    return canonicalizeObject(value as Record<string, unknown>, path);
+    return serializeActiveContainer(value, path, active, () =>
+      canonicalizeObject(value as Record<string, unknown>, path, active),
+    );
   }
 
   fail(path, `${typeof value} is not supported`);
 }
 
 export function canonicalize(value: unknown): string {
-  return canonicalizeAt(value, "$");
+  return canonicalizeAt(value, "$", new WeakMap());
 }
 
 export async function sha256(value: unknown): Promise<string> {
