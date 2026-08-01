@@ -964,21 +964,23 @@ export class SidecarAdapter implements DreamingAdapter {
       }, this.#timeoutMs);
     });
 
+    let fetchPromise: Promise<Response> | undefined;
     let response: Response;
     try {
+      fetchPromise = this.#fetch(new URL(this.#endpointHref), {
+        method: "POST",
+        headers: {
+          "content-type": "application/json",
+          "x-local-session": this.#sessionToken,
+        },
+        body,
+        signal: controller.signal,
+        credentials: "omit",
+        redirect: "error",
+        cache: "no-store",
+      });
       response = await Promise.race([
-        this.#fetch(new URL(this.#endpointHref), {
-          method: "POST",
-          headers: {
-            "content-type": "application/json",
-            "x-local-session": this.#sessionToken,
-          },
-          body,
-          signal: controller.signal,
-          credentials: "omit",
-          redirect: "error",
-          cache: "no-store",
-        }),
+        fetchPromise,
         timeout,
       ]);
     } catch (error) {
@@ -988,6 +990,18 @@ export class SidecarAdapter implements DreamingAdapter {
         timedOut ||
         (error instanceof SidecarTransportError &&
           error.code === "sidecar_timeout");
+      if (isTimeout && fetchPromise !== undefined) {
+        void fetchPromise.then(
+          (lateResponse) => {
+            try {
+              void lateResponse.body?.cancel().catch(() => undefined);
+            } catch {
+              // Late cleanup must never delay or replace the public timeout.
+            }
+          },
+          () => undefined,
+        );
+      }
       return {
         ok: false,
         failure: {

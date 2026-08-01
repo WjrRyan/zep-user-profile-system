@@ -9,6 +9,8 @@ import type {
   NarrativeRequest,
 } from "../adapters/DreamingAdapter";
 import {
+  adapterFailure,
+  adapterSuccess,
   NarrativeValidationError,
   validateNarrativeOutput,
   validateNarrativeRequest,
@@ -19,6 +21,8 @@ import {
 } from "../adapters/SidecarAdapter";
 import { tokyoFixture } from "../data/tokyoFixture";
 import type {
+  AdapterFailure,
+  AdapterMeta,
   EvidenceAnchor,
   JsonValue,
   SourceRef,
@@ -407,7 +411,7 @@ describe("EvidenceAnchor grounding", () => {
       sourceRefId: escapedSource.id,
       jsonPointer: "/room~1capacity/current~0value/roomCapacity",
       quoteHash:
-        "4e07408562bedb8b60ce05c1decfe3ad16b72230967de01f640b7e4729b49fce",
+        "93847e2c615fc5037ae4f3c16cd2d405d34b662dff3f7e98f5404217f8c8df68",
       normalizedValue: 3,
       predicate: "inventory.room_capacity",
       parserVersion: "test-v1",
@@ -709,7 +713,7 @@ describe("EvidenceAnchor grounding", () => {
       sourceRefId: textSource.id,
       textSpan: { start: 0, end: 5 },
       quoteHash:
-        "2cf24dba5fb0a30e26e83b2ac5b9e29e1b161e5c1fa7425e73043362938b9824",
+        "33b29ab5afb807dee3db1361344c0f61fa0cea2d2164b5e92b7aaa28fb996d6c",
       normalizedValue: "hello",
       predicate: "traveler.prefers_relaxed_pacing",
       parserVersion: "test-v1",
@@ -738,7 +742,7 @@ describe("EvidenceAnchor grounding", () => {
       sourceRefId: textSource.id,
       textSpan: { start: 0, end: 1 },
       quoteHash:
-        "d4735e3a265e16eee03f59718b9b5d03019c07d8b6c51f90da3a666eec13ab35",
+        "cb8c514d666102c055c68b58055968e59e350a5cb86b465f3de362d25d0c0d6f",
       normalizedValue: "2",
       predicate: "traveler.child_age",
       parserVersion: "test-v1",
@@ -856,6 +860,108 @@ describe("EvidenceAnchor grounding", () => {
       "anchor.normalizedValue",
     );
   });
+
+  it.each([
+    {
+      label: "numeric string",
+      sourceId: "source_tokyo_party_confirmed",
+      anchorId: "anchor_party_adults",
+      field: "adults",
+      value: "2",
+      quoteHash:
+        "cb8c514d666102c055c68b58055968e59e350a5cb86b465f3de362d25d0c0d6f",
+    },
+    {
+      label: "boolean string",
+      sourceId: "source_trip_constraint_policy_v1",
+      anchorId: "anchor_attractions_must_be_open",
+      field: "attractionsMustBeOpen",
+      value: "true",
+      quoteHash:
+        "1943bc9db5a88b52b5f4f7c50f80e3e0a52824f0e00adfb9f37dd121af15600c",
+    },
+  ])(
+    "rejects a predicate whose source scalar has the wrong exact type: $label",
+    async ({ sourceId, anchorId, field, value, quoteHash }) => {
+      const originalSource = source(sourceId);
+      const wrongTypeSource = {
+        ...originalSource,
+        content: {
+          ...(originalSource.content as Record<string, JsonValue>),
+          [field]: value,
+        },
+      } satisfies SourceRef;
+      const wrongTypeAnchor = {
+        ...anchor(anchorId),
+        normalizedValue: value,
+        quoteHash,
+      } satisfies EvidenceAnchor;
+
+      await expectEvidenceCode(
+        validateEvidenceAnchor(
+          wrongTypeAnchor,
+          [wrongTypeSource],
+          localPlanningPolicy,
+        ),
+        "predicate_source_type_forbidden",
+        "anchor.predicate",
+      );
+    },
+  );
+
+  it.each([
+    {
+      anchorId: "anchor_party_adults",
+      quoteHash:
+        "530a6523613b29032d74c36a3ce7bdad624754a0a1ec2c30b194b547c543b70a",
+      raw: 2,
+    },
+    {
+      anchorId: "anchor_attractions_must_be_open",
+      quoteHash:
+        "c1466d227c8330ba7021438b7e54a2ec8cc07c6fe2155a9afa8992ba4329ab1b",
+      raw: true,
+    },
+  ])(
+    "accepts the typed canonical quote envelope for $anchorId",
+    async ({ anchorId, quoteHash, raw }) => {
+      const typedAnchor = { ...anchor(anchorId), quoteHash };
+
+      await expect(
+        validateEvidenceAnchor(
+          typedAnchor,
+          tokyoFixture.sources,
+          localPlanningPolicy,
+        ),
+      ).resolves.toMatchObject({ raw });
+    },
+  );
+
+  it.each([
+    {
+      anchorId: "anchor_party_adults",
+      otherTypeHash:
+        "cb8c514d666102c055c68b58055968e59e350a5cb86b465f3de362d25d0c0d6f",
+    },
+    {
+      anchorId: "anchor_attractions_must_be_open",
+      otherTypeHash:
+        "1943bc9db5a88b52b5f4f7c50f80e3e0a52824f0e00adfb9f37dd121af15600c",
+    },
+  ])(
+    "does not accept another scalar type's quote envelope for $anchorId",
+    async ({ anchorId, otherTypeHash }) => {
+      await expectEvidenceCode(
+        validateEvidenceAnchor(
+          { ...anchor(anchorId), quoteHash: otherTypeHash },
+          tokyoFixture.sources,
+          localPlanningPolicy,
+        ),
+        "quote_hash_mismatch",
+        "anchor.quoteHash",
+      );
+    },
+  );
 
   it("rejects a quote hash unrelated to the raw source scalar", async () => {
     const bad = {
@@ -1325,6 +1431,101 @@ describe("ClaimCandidate validation", () => {
     );
   });
 
+  it("binds a trip claim subject to the exact trip ID in its evidence source", async () => {
+    await expectEvidenceCode(
+      validateClaimCandidate(
+        { ...validCandidate, subject: "trip_attacker" },
+        tokyoFixture.evidenceAnchors,
+        tokyoFixture.sources,
+        localPlanningPolicy,
+      ),
+      "candidate_evidence_mismatch",
+      "candidate.subject",
+    );
+  });
+
+  it("fails closed when trip evidence has no structured trip ID", async () => {
+    const budgetSource = source("source_tokyo_budget_declared");
+    const {
+      tripId: _removedTripId,
+      ...contentWithoutTripId
+    } = budgetSource.content as Record<string, JsonValue>;
+
+    await expectEvidenceCode(
+      validateClaimCandidate(
+        validCandidate,
+        [anchor("anchor_budget_ceiling")],
+        [{ ...budgetSource, content: contentWithoutTripId }],
+        localPlanningPolicy,
+      ),
+      "candidate_evidence_mismatch",
+      "candidate.subject",
+    );
+  });
+
+  it("rejects inconsistent trip IDs across a claim's evidence sources", async () => {
+    const originalSource = source("source_tokyo_budget_declared");
+    const originalAnchor = anchor("anchor_budget_ceiling");
+    const secondSourceId = domainIds.sourceRef("source_tokyo_budget_second");
+    const secondAnchorId = domainIds.evidenceAnchor("anchor_budget_second");
+    const expectedSource = {
+      ...originalSource,
+      content: {
+        ...(originalSource.content as Record<string, JsonValue>),
+        tripId: "trip_tokyo_family_2026",
+      },
+    } satisfies SourceRef;
+    const inconsistentSource = {
+      ...originalSource,
+      id: secondSourceId,
+      content: {
+        ...(originalSource.content as Record<string, JsonValue>),
+        tripId: "trip_attacker",
+      },
+    } satisfies SourceRef;
+    const secondAnchor = {
+      ...originalAnchor,
+      id: secondAnchorId,
+      sourceRefId: secondSourceId,
+    } satisfies EvidenceAnchor;
+
+    await expectEvidenceCode(
+      validateClaimCandidate(
+        {
+          ...validCandidate,
+          evidenceRefs: [originalAnchor.id, secondAnchor.id],
+          premiseIds: [expectedSource.id, inconsistentSource.id],
+        },
+        [originalAnchor, secondAnchor],
+        [expectedSource, inconsistentSource],
+        localPlanningPolicy,
+      ),
+      "candidate_evidence_mismatch",
+      "candidate.subject",
+    );
+  });
+
+  it("reads the snapshotted trip ID during asynchronous grounding", async () => {
+    const originalSource = source("source_tokyo_budget_declared");
+    const mutableContent = {
+      ...(originalSource.content as Record<string, JsonValue>),
+      tripId: "trip_attacker",
+    };
+    const operation = validateClaimCandidate(
+      validCandidate,
+      [anchor("anchor_budget_ceiling")],
+      [{ ...originalSource, content: mutableContent }],
+      localPlanningPolicy,
+    );
+    mutableContent.tripId = "trip_tokyo_family_2026";
+
+    await expectEvidenceCode(
+      operation,
+      "candidate_evidence_mismatch",
+      "candidate.subject",
+    );
+  });
+
   it.each([
     domainIds.inventorySnapshot("inventory_hotel_tokyo_bay_family_v1"),
     domainIds.planVersion("plan_version_tokyo_v3"),
@@ -1543,6 +1744,132 @@ describe("HypothesisCandidate grounding", () => {
   });
 });
 
+describe("Adapter result boundary", () => {
+  const resultMeta = {
+    id: "test-v1",
+    version: "test",
+    provider: "local",
+    model: "boundary-test",
+    deterministic: true,
+    network: false,
+    synthetic: true,
+    diagnostics: { generation: 1 },
+  } satisfies AdapterMeta & { diagnostics: { generation: number } };
+
+  it("snapshots and deeply freezes a success envelope before hashing", async () => {
+    const data = {
+      payload: { label: "before", items: [{ enabled: true }] },
+    };
+    const meta = structuredClone(resultMeta);
+    const warnings = ["warning_before"];
+
+    const pending = adapterSuccess(data, meta, warnings);
+    data.payload.label = "after";
+    data.payload.items[0]!.enabled = false;
+    meta.diagnostics.generation = 2;
+    warnings[0] = "warning_after";
+
+    const result = await pending;
+    expect(result.ok).toBe(true);
+    if (!result.ok) throw new Error(result.error.message);
+    const resultMetaWithDiagnostics = result.meta as AdapterMeta & {
+      diagnostics: { generation: number };
+    };
+
+    expect(result.data).toEqual({
+      payload: { label: "before", items: [{ enabled: true }] },
+    });
+    expect(resultMetaWithDiagnostics.diagnostics.generation).toBe(1);
+    expect(result.warnings).toEqual(["warning_before"]);
+    expect(result.data).not.toBe(data);
+    expect(result.data.payload).not.toBe(data.payload);
+    expect(result.meta).not.toBe(meta);
+    expect(result.warnings).not.toBe(warnings);
+    expect(Object.isFrozen(result)).toBe(true);
+    expect(Object.isFrozen(result.data)).toBe(true);
+    expect(Object.isFrozen(result.data.payload)).toBe(true);
+    expect(Object.isFrozen(result.data.payload.items)).toBe(true);
+    expect(Object.isFrozen(result.data.payload.items[0])).toBe(true);
+    expect(Object.isFrozen(result.meta)).toBe(true);
+    expect(Object.isFrozen(resultMetaWithDiagnostics.diagnostics)).toBe(true);
+    expect(Object.isFrozen(result.warnings)).toBe(true);
+
+    const rehashed = await adapterSuccess(
+      result.data,
+      result.meta,
+      [...result.warnings],
+    );
+    expect(rehashed.responseHash).toBe(result.responseHash);
+    expect(() => {
+      result.data.payload.items[0]!.enabled = false;
+    }).toThrow(TypeError);
+  });
+
+  it("snapshots and deeply freezes a failure envelope", () => {
+    const meta = structuredClone(resultMeta);
+    const failure = {
+      code: "test_failure",
+      message: "before",
+      retryable: false,
+      details: { reasons: ["before"] },
+    } satisfies AdapterFailure & { details: { reasons: string[] } };
+    const warnings = ["warning_before"];
+
+    const result = adapterFailure(meta, failure, warnings);
+    failure.message = "after";
+    failure.details.reasons[0] = "after";
+    meta.diagnostics.generation = 2;
+    warnings[0] = "warning_after";
+
+    expect(result.ok).toBe(false);
+    if (result.ok) throw new Error("failure expected");
+    const resultErrorWithDetails = result.error as AdapterFailure & {
+      details: { reasons: string[] };
+    };
+    const resultMetaWithDiagnostics = result.meta as AdapterMeta & {
+      diagnostics: { generation: number };
+    };
+
+    expect(resultErrorWithDetails).toMatchObject({
+      message: "before",
+      details: { reasons: ["before"] },
+    });
+    expect(resultMetaWithDiagnostics.diagnostics.generation).toBe(1);
+    expect(result.warnings).toEqual(["warning_before"]);
+    expect(result.error).not.toBe(failure);
+    expect(result.meta).not.toBe(meta);
+    expect(result.warnings).not.toBe(warnings);
+    expect(Object.isFrozen(result)).toBe(true);
+    expect(Object.isFrozen(result.error)).toBe(true);
+    expect(Object.isFrozen(resultErrorWithDetails.details)).toBe(true);
+    expect(Object.isFrozen(resultErrorWithDetails.details.reasons)).toBe(true);
+    expect(Object.isFrozen(result.meta)).toBe(true);
+    expect(Object.isFrozen(resultMetaWithDiagnostics.diagnostics)).toBe(true);
+    expect(Object.isFrozen(result.warnings)).toBe(true);
+    expect(() => {
+      resultErrorWithDetails.details.reasons.push("mutated");
+    }).toThrow(TypeError);
+  });
+
+  it("rejects accessor-backed failure fields without executing them", () => {
+    const failure = {
+      code: "test_failure",
+      retryable: false,
+    } as unknown as AdapterFailure;
+    let reads = 0;
+    Object.defineProperty(failure, "message", {
+      enumerable: true,
+      get() {
+        reads += 1;
+        return "secret";
+      },
+    });
+
+    expect(() => adapterFailure(resultMeta, failure)).toThrow(TypeError);
+    expect(reads).toBe(0);
+  });
+});
+
 describe("DeterministicAdapter", () => {
   it("describes the local deterministic offline synthetic adapter", () => {
     expect(new DeterministicAdapter().describe()).toEqual({
@@ -1643,6 +1970,38 @@ describe("DeterministicAdapter", () => {
 
     expect(firstClaims.responseHash).toBe(secondClaims.responseHash);
     expect(firstHypotheses.responseHash).toBe(secondHypotheses.responseHash);
+  });
+
+  it("does not expose deterministic module metadata through results", async () => {
+    const adapter = new DeterministicAdapter();
+    const first = await adapter.extractClaims(extractRequest);
+    expect(first.ok).toBe(true);
+    if (!first.ok) throw new Error(first.error.message);
+    const originalModel = first.meta.model;
+    let mutationError: unknown;
+    let describedModel: string | undefined;
+    let laterModel: string | undefined;
+    let laterMeta: AdapterMeta | undefined;
+
+    try {
+      first.meta.model = "poisoned";
+    } catch (error) {
+      mutationError = error;
+    }
+
+    try {
+      describedModel = adapter.describe().model;
+      const later = await adapter.extractClaims(extractRequest);
+      laterModel = later.meta.model;
+      laterMeta = later.meta;
+    } finally {
+      if (!Object.isFrozen(first.meta)) first.meta.model = originalModel;
+    }
+
+    expect(mutationError).toBeInstanceOf(TypeError);
+    expect(describedModel).toBe("deterministic");
+    expect(laterModel).toBe("deterministic");
+    expect(laterMeta).not.toBe(first.meta);
   });
 
   it("renders stable template wake narration from only the approved model and tokens", async () => {
@@ -1854,7 +2213,7 @@ describe("SidecarAdapter", () => {
       sourceRefId: privateSource.id,
       jsonPointer: "/feedback",
       quoteHash:
-        "4463ba7d9c64e86629f594916e01452721fdbfb09650559ba996b615a7404302",
+        "8cc712675fd54885a2900967a4b16e3294315ef88a2cb0ef3956c585e7dee106",
       normalizedValue: "安排太紧，步行太多，下午需要留白",
       predicate: "traveler.prefers_relaxed_pacing",
       parserVersion: "test-v1",
@@ -1995,6 +2354,46 @@ describe("SidecarAdapter", () => {
     expect(fetch).toHaveBeenCalledTimes(1);
     const init = vi.mocked(fetch).mock.calls[0]?.[1];
     expect(init?.signal?.aborted).toBe(true);
+  });
+
+  it("cancels a response that arrives after timeout without awaiting hostile cancel", async () => {
+    let resolveFetch!: (response: Response) => void;
+    let canceled = false;
+    const fetch: FetchLike = vi.fn(
+      () =>
+        new Promise<Response>((resolve) => {
+          resolveFetch = resolve;
+        }),
+    );
+
+    const result = await makeAdapter(fetch, { timeoutMs: 5 }).extractClaims(
+      extractRequest,
+    );
+    expect(result).toMatchObject({
+      ok: false,
+      error: { code: "sidecar_timeout", retryable: true },
+    });
+
+    resolveFetch(
+      new Response(
+        new ReadableStream<Uint8Array>({
+          pull() {
+            return new Promise<void>(() => undefined);
+          },
+          cancel() {
+            canceled = true;
+            return new Promise<void>(() => undefined);
+          },
+        }),
+      ),
+    );
+    await new Promise((resolve) => globalThis.setTimeout(resolve, 0));
+
+    expect(canceled).toBe(true);
+    expect(result).toMatchObject({
+      ok: false,
+      error: { code: "sidecar_timeout", retryable: true },
+    });
   });
 
   it("keeps the timeout active while a response body is streaming", async () => {
@@ -2388,7 +2787,7 @@ describe("SidecarAdapter", () => {
       sourceRefId: textSource.id,
       textSpan: { start: 0, end: 5 },
       quoteHash:
-        "2cf24dba5fb0a30e26e83b2ac5b9e29e1b161e5c1fa7425e73043362938b9824",
+        "33b29ab5afb807dee3db1361344c0f61fa0cea2d2164b5e92b7aaa28fb996d6c",
       normalizedValue: "hello",
       predicate: "traveler.prefers_relaxed_pacing",
       parserVersion: "test-v1",
@@ -2431,7 +2830,7 @@ describe("SidecarAdapter", () => {
       sourceRefId: textSource.id,
       textSpan: { start: 0, end: 5, rawPayload: "SPAN_RAW_SECRET" },
       quoteHash:
-        "2cf24dba5fb0a30e26e83b2ac5b9e29e1b161e5c1fa7425e73043362938b9824",
+        "33b29ab5afb807dee3db1361344c0f61fa0cea2d2164b5e92b7aaa28fb996d6c",
       normalizedValue: "hello",
       predicate: "traveler.prefers_relaxed_pacing",
       parserVersion: "test-v1",

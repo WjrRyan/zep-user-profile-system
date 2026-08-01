@@ -65,6 +65,47 @@ async function sha256FixtureValue(value: unknown): Promise<string> {
   ).join("");
 }
 
+function resolveFixtureAnchorValue(anchor: EvidenceAnchor): string | number | boolean {
+  const source = tokyoFixture.sources.find(
+    (item) => item.id === anchor.sourceRefId,
+  );
+  if (source === undefined) throw new Error(`missing source for ${anchor.id}`);
+
+  let raw: unknown;
+  if (anchor.jsonPointer !== undefined) {
+    raw = source.content;
+    const tokens = anchor.jsonPointer === ""
+      ? []
+      : anchor.jsonPointer
+          .slice(1)
+          .split("/")
+          .map((token) => token.replace(/~1/gu, "/").replace(/~0/gu, "~"));
+    for (const token of tokens) {
+      if (Array.isArray(raw)) {
+        raw = raw[Number(token)];
+      } else if (raw !== null && typeof raw === "object") {
+        raw = (raw as Record<string, unknown>)[token];
+      } else {
+        throw new Error(`invalid fixture pointer for ${anchor.id}`);
+      }
+    }
+  } else {
+    if (typeof source.content !== "string" || anchor.textSpan === undefined) {
+      throw new Error(`text source required for ${anchor.id}`);
+    }
+    raw = source.content.slice(anchor.textSpan.start, anchor.textSpan.end);
+  }
+
+  if (
+    typeof raw !== "string" &&
+    typeof raw !== "number" &&
+    typeof raw !== "boolean"
+  ) {
+    throw new Error(`scalar fixture value required for ${anchor.id}`);
+  }
+  return raw;
+}
+
 const proposalStatuses: ProposalReviewStatus[] = [
   "proposed",
   "editing",
@@ -208,6 +249,32 @@ describe("Tokyo family golden fixture", () => {
       expect(episode.contentHash, `contentHash for ${episode.id}`).toBe(
         await sha256FixtureValue(episode.payload),
       );
+    }
+  });
+
+  it("derives every evidence quote hash from a typed canonical scalar envelope", async () => {
+    for (const anchor of tokyoFixture.evidenceAnchors) {
+      const raw = resolveFixtureAnchorValue(anchor);
+      expect(anchor.quoteHash, `quoteHash for ${anchor.id}`).toBe(
+        await sha256FixtureValue({ type: typeof raw, value: raw }),
+      );
+    }
+  });
+
+  it("projects an exact trip ID into every trip-claim evidence source", () => {
+    const tripSourceIds = new Set(
+      tokyoFixture.evidenceAnchors
+        .filter((anchor) => anchor.predicate.startsWith("trip."))
+        .map((anchor) => anchor.sourceRefId),
+    );
+
+    for (const sourceId of tripSourceIds) {
+      const source = tokyoFixture.sources.find((item) => item.id === sourceId);
+      expect(source, `source ${sourceId}`).toBeDefined();
+      expect(
+        (source?.content as Record<string, unknown>).tripId,
+        `tripId for ${sourceId}`,
+      ).toBe("trip_tokyo_family_2026");
     }
   });
 

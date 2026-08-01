@@ -297,6 +297,34 @@ const textSpanPredicateBySourceType: Partial<Record<SourceType, string>> = {
   feedback: "traveler.prefers_relaxed_pacing",
 };
 
+type EvidenceScalarType = "string" | "number" | "boolean";
+
+const predicateValueTypes: Readonly<Record<string, EvidenceScalarType>> = {
+  "traveler.prefers_relaxed_pacing": "string",
+  "trip.adult_count": "number",
+  "traveler.child_age": "number",
+  "trip.max_total_cny": "number",
+  "traveler.joins_trip": "boolean",
+  "trip.party_size": "number",
+  "traveler.knee_discomfort": "boolean",
+  "traveler.max_daily_walking_km": "number",
+  "traveler.allow_unavoidable_stairs": "boolean",
+  "plan.total_cny": "number",
+  "plan.room_capacity": "number",
+  "plan.day_walking_km": "number",
+  "plan.day_unavoidable_stairs": "boolean",
+  "plan.origin": "string",
+  "plan.destination": "string",
+  "plan.duration_days": "number",
+  "inventory.room_capacity": "number",
+  "inventory.open_at_scheduled_time": "boolean",
+  "inventory.ticket_total_cny": "number",
+  "inventory.display_name": "string",
+  "inventory.available": "boolean",
+  "inventory.closed_weekday": "string",
+  "trip.attractions_must_be_open": "boolean",
+};
+
 function isSourceType(value: unknown): value is SourceType {
   return typeof value === "string" && sourceTypes.has(value as SourceType);
 }
@@ -341,6 +369,24 @@ function assertPredicateAllowed(
         ));
 
   if (!allowed) {
+    throw new EvidenceError(
+      "predicate_source_type_forbidden",
+      "anchor.predicate",
+    );
+  }
+}
+
+function assertPredicateValueType(
+  predicate: string,
+  raw: JsonValue,
+  normalizedValue: JsonValue,
+): void {
+  const expectedType = predicateValueTypes[predicate];
+  if (
+    expectedType === undefined ||
+    typeof raw !== expectedType ||
+    typeof normalizedValue !== expectedType
+  ) {
     throw new EvidenceError(
       "predicate_source_type_forbidden",
       "anchor.predicate",
@@ -808,9 +854,15 @@ function bytesToHex(bytes: Uint8Array): string {
 }
 
 async function rawScalarQuoteHash(raw: JsonValue): Promise<string> {
-  // Fixture quote hashes sign unquoted source text; other JSON scalars use their
-  // canonical representation (for example 2, true, or false).
-  const signedText = typeof raw === "string" ? raw : canonicalize(raw);
+  const scalarType = typeof raw;
+  if (
+    scalarType !== "string" &&
+    scalarType !== "number" &&
+    scalarType !== "boolean"
+  ) {
+    throw new EvidenceError("anchor_mismatch", "anchor.normalizedValue");
+  }
+  const signedText = canonicalize({ type: scalarType, value: raw });
   const digest = await globalThis.crypto.subtle.digest(
     "SHA-256",
     new TextEncoder().encode(signedText),
@@ -1040,6 +1092,7 @@ async function validateEvidenceAnchorSnapshot(
 
   const { raw, locator } = resolveAnchorValue(source, anchor);
   assertPredicateAllowed(anchor.predicate, source.sourceType, locator);
+  assertPredicateValueType(anchor.predicate, raw, anchor.normalizedValue);
   assertNormalizedValue(raw, anchor.normalizedValue);
   validateSourcePolicySnapshot(source, policy);
 
@@ -1198,7 +1251,7 @@ function snapshotAnchorIdentities(
 
 function readOptionalStructuralId(
   content: unknown,
-  key: "entityId" | "planVersionId" | "travelerId",
+  key: "entityId" | "planVersionId" | "travelerId" | "tripId",
   path: string,
 ): string | undefined {
   if (content === null || typeof content !== "object" || Array.isArray(content)) {
@@ -1294,6 +1347,17 @@ function assertCandidateSubject(
   }
 
   for (const source of evidenceSources) {
+    if (predicate.startsWith("trip.")) {
+      const tripId = readOptionalStructuralId(
+        source.content,
+        "tripId",
+        `${source.path}.content`,
+      );
+      if (tripId === undefined || subject !== tripId) {
+        throw new EvidenceError("candidate_evidence_mismatch", "candidate.subject");
+      }
+    }
+
     if (predicate.startsWith("traveler.")) {
       const travelerId = readOptionalStructuralId(
         source.content,

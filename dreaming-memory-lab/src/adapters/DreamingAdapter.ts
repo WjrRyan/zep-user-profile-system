@@ -384,18 +384,166 @@ export function renderWakeTemplate(request: NarrativeRequest): string {
   return output;
 }
 
+function resultSnapshotError(root: string, reason: string): TypeError {
+  return new TypeError(`Cannot snapshot adapter result ${root}: ${reason}`);
+}
+
+function snapshotResultValue<T>(
+  value: T,
+  root: string,
+  active = new WeakSet<object>(),
+): T {
+  if (
+    value === null ||
+    typeof value === "string" ||
+    typeof value === "boolean"
+  ) {
+    return value;
+  }
+  if (typeof value === "number") {
+    if (!Number.isFinite(value)) {
+      throw resultSnapshotError(root, "numbers must be finite");
+    }
+    return value;
+  }
+  if (typeof value !== "object") {
+    throw resultSnapshotError(root, `${typeof value} values are unsupported`);
+  }
+  if (active.has(value)) {
+    throw resultSnapshotError(root, "circular references are unsupported");
+  }
+
+  active.add(value);
+  try {
+    if (Array.isArray(value)) {
+      let keys: PropertyKey[];
+      let lengthDescriptor: PropertyDescriptor | undefined;
+      try {
+        keys = Reflect.ownKeys(value);
+        lengthDescriptor = Object.getOwnPropertyDescriptor(value, "length");
+      } catch {
+        throw resultSnapshotError(root, "property descriptors are unavailable");
+      }
+      if (
+        lengthDescriptor === undefined ||
+        !hasOwn(lengthDescriptor, "value") ||
+        !Number.isSafeInteger(lengthDescriptor.value) ||
+        lengthDescriptor.value < 0
+      ) {
+        throw resultSnapshotError(root, "array length is invalid");
+      }
+
+      const length = lengthDescriptor.value as number;
+      if (
+        keys.length !== length + 1 ||
+        keys.some(
+          (key) =>
+            key !== "length" &&
+            (typeof key !== "string" ||
+              !/^(?:0|[1-9][0-9]*)$/u.test(key) ||
+              Number(key) >= length),
+        )
+      ) {
+        throw resultSnapshotError(root, "arrays must be dense data arrays");
+      }
+
+      const snapshot = new Array<unknown>(length);
+      for (let index = 0; index < length; index += 1) {
+        let descriptor: PropertyDescriptor | undefined;
+        try {
+          descriptor = Object.getOwnPropertyDescriptor(value, String(index));
+        } catch {
+          throw resultSnapshotError(root, "property descriptors are unavailable");
+        }
+        if (
+          descriptor === undefined ||
+          !hasOwn(descriptor, "value") ||
+          !descriptor.enumerable
+        ) {
+          throw resultSnapshotError(root, "accessor array items are unsupported");
+        }
+        Object.defineProperty(snapshot, String(index), {
+          value: snapshotResultValue(descriptor.value, root, active),
+          enumerable: true,
+          configurable: true,
+          writable: true,
+        });
+      }
+      return Object.freeze(snapshot) as T;
+    }
+
+    let prototype: object | null;
+    let keys: PropertyKey[];
+    try {
+      prototype = Object.getPrototypeOf(value);
+      keys = Reflect.ownKeys(value);
+    } catch {
+      throw resultSnapshotError(root, "object metadata is unavailable");
+    }
+    if (prototype !== Object.prototype) {
+      throw resultSnapshotError(root, "only plain objects are supported");
+    }
+
+    const snapshot: Record<string, unknown> = {};
+    for (const key of keys) {
+      if (typeof key !== "string") {
+        throw resultSnapshotError(root, "symbol keys are unsupported");
+      }
+      let descriptor: PropertyDescriptor | undefined;
+      try {
+        descriptor = Object.getOwnPropertyDescriptor(value, key);
+      } catch {
+        throw resultSnapshotError(root, "property descriptors are unavailable");
+      }
+      if (
+        descriptor === undefined ||
+        !hasOwn(descriptor, "value") ||
+        !descriptor.enumerable
+      ) {
+        throw resultSnapshotError(root, "accessor properties are unsupported");
+      }
+      Object.defineProperty(snapshot, key, {
+        value: snapshotResultValue(descriptor.value, root, active),
+        enumerable: true,
+        configurable: true,
+        writable: true,
+      });
+    }
+    return Object.freeze(snapshot) as T;
+  } finally {
+    active.delete(value);
+  }
+}
+
+function snapshotWarnings(warnings: string[]): string[] {
+  const snapshot = snapshotResultValue(warnings, "warnings");
+  if (snapshot.some((warning) => typeof warning !== "string")) {
+    throw resultSnapshotError("warnings", "warning codes must be strings");
+  }
+  return snapshot;
+}
+
 export async function adapterSuccess<T>(
   data: T,
   meta: AdapterMeta,
   warnings: string[] = [],
 ): Promise<AdapterResult<T>> {
-  return {
+  const dataSnapshot = snapshotResultValue(data, "data");
+  const metaSnapshot = snapshotResultValue(meta, "meta");
+  const warningSnapshot = snapshotWarnings(warnings);
+  const responseHash = await sha256({
+    data: dataSnapshot,
+    meta: metaSnapshot,
+    warnings: warningSnapshot,
+  });
+
+  return Object.freeze({
     ok: true,
-    data,
-    meta,
-    responseHash: await sha256({ data, meta, warnings }),
-    warnings,
-  };
+    data: dataSnapshot,
+    meta: metaSnapshot,
+    responseHash,
+    warnings: warningSnapshot,
+  });
 }
 
 export function adapterFailure<T>(
@@ -403,10 +551,14 @@ export function adapterFailure<T>(
   failure: AdapterFailure,
   warnings: string[] = [],
 ): AdapterResult<T> {
-  return {
+  const errorSnapshot = snapshotResultValue(failure, "error");
+  const metaSnapshot = snapshotResultValue(meta, "meta");
+  const warningSnapshot = snapshotWarnings(warnings);
+
+  return Object.freeze({
     ok: false,
-    error: failure,
-    meta,
-    warnings,
-  };
+    error: errorSnapshot,
+    meta: metaSnapshot,
+    warnings: warningSnapshot,
+  });
 }
