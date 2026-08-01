@@ -166,7 +166,6 @@ const goldenClaimCandidates: ClaimCandidate[] = [
       domainIds.inventorySnapshot(
         "inventory_attraction_wangan_digital_art_v1",
       ),
-      domainIds.planVersion("plan_version_tokyo_v3"),
     ],
   },
   {

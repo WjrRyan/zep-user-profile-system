@@ -221,6 +221,143 @@ describe("EvidenceAnchor grounding", () => {
     );
   });
 
+  it.each([
+    {
+      label: "string boolean",
+      policy: { ...localPlanningPolicy, allowSynthetic: "false" },
+      path: "policy.allowSynthetic",
+    },
+    {
+      label: "unknown consent scope",
+      policy: {
+        ...localPlanningPolicy,
+        allowedConsentScopes: ["trip", "REMOTE_SCOPE"],
+      },
+      path: "policy.allowedConsentScopes",
+    },
+    {
+      label: "extra field",
+      policy: { ...localPlanningPolicy, rawPolicy: "REMOTE_RAW_SECRET" },
+      path: "policy",
+    },
+  ])("rejects an exact-schema policy violation: $label", async ({ policy, path }) => {
+    await expectEvidenceCode(
+      validateEvidenceAnchor(
+        anchor("anchor_budget_ceiling"),
+        tokyoFixture.sources,
+        policy as unknown as EvidencePolicy,
+      ),
+      "candidate_invalid",
+      path,
+    );
+  });
+
+  it("snapshots policy primitives before asynchronous hashing", async () => {
+    const mutablePolicy = {
+      ...localPlanningPolicy,
+      allowedConsentScopes: [...localPlanningPolicy.allowedConsentScopes],
+    };
+    const operation = validateEvidenceAnchor(
+      anchor("anchor_budget_ceiling"),
+      tokyoFixture.sources,
+      mutablePolicy,
+    );
+    mutablePolicy.allowSynthetic = false;
+    mutablePolicy.allowedConsentScopes[0] = "account";
+
+    await expect(operation).resolves.toMatchObject({ raw: 20_000 });
+  });
+
+  it("cannot relax a restrictive policy during asynchronous hashing", async () => {
+    const mutablePolicy = {
+      ...localPlanningPolicy,
+      allowedConsentScopes: [...localPlanningPolicy.allowedConsentScopes],
+      allowSynthetic: false,
+    };
+    const operation = validateEvidenceAnchor(
+      anchor("anchor_budget_ceiling"),
+      tokyoFixture.sources,
+      mutablePolicy,
+    );
+    mutablePolicy.allowSynthetic = true;
+
+    await expectEvidenceCode(
+      operation,
+      "synthetic_forbidden",
+      "source.synthetic",
+    );
+  });
+
+  it("cannot expand consent scopes during asynchronous hashing", async () => {
+    const mutablePolicy: EvidencePolicy = {
+      ...localPlanningPolicy,
+      allowedConsentScopes: ["account"],
+    };
+    const operation = validateEvidenceAnchor(
+      anchor("anchor_budget_ceiling"),
+      tokyoFixture.sources,
+      mutablePolicy,
+    );
+    mutablePolicy.allowedConsentScopes.push("trip");
+
+    await expectEvidenceCode(
+      operation,
+      "consent_scope_forbidden",
+      "source.consentScope",
+    );
+  });
+
+  it("cannot mutate source policy metadata during asynchronous hashing", async () => {
+    const mutableSource = {
+      ...source("source_tokyo_budget_declared"),
+      allowedUses: [
+        ...source("source_tokyo_budget_declared").allowedUses,
+      ],
+    };
+    const operation = validateEvidenceAnchor(
+      anchor("anchor_budget_ceiling"),
+      [mutableSource],
+      {
+        ...localPlanningPolicy,
+        allowedConsentScopes: [...localPlanningPolicy.allowedConsentScopes],
+        allowSynthetic: false,
+      },
+    );
+    mutableSource.synthetic = false;
+
+    await expectEvidenceCode(
+      operation,
+      "synthetic_forbidden",
+      "source.synthetic",
+    );
+  });
+
+  it("does not execute an accessor-backed policy field", async () => {
+    const malicious = { ...localPlanningPolicy } as unknown as Record<
+      string,
+      unknown
+    >;
+    let reads = 0;
+    Object.defineProperty(malicious, "allowSynthetic", {
+      enumerable: true,
+      get() {
+        reads += 1;
+        return true;
+      },
+    });
+
+    await expectEvidenceCode(
+      validateEvidenceAnchor(
+        anchor("anchor_budget_ceiling"),
+        tokyoFixture.sources,
+        malicious as unknown as EvidencePolicy,
+      ),
+      "candidate_invalid",
+      "policy",
+    );
+    expect(reads).toBe(0);
+  });
+
   it("rejects a missing source with a safe code and path", async () => {
     const bad = {
       ...anchor("anchor_budget_ceiling"),
@@ -250,7 +387,7 @@ describe("EvidenceAnchor grounding", () => {
     },
   );
 
-  it("decodes RFC 6901 ~0 and ~1 and traverses only own data properties", async () => {
+  it("decodes RFC 6901 ~0 and ~1 but rejects an unmapped full path", async () => {
     const escapedSource: SourceRef = {
       id: domainIds.sourceRef("source_pointer_escaping"),
       sourceType: "inventory",
@@ -276,13 +413,136 @@ describe("EvidenceAnchor grounding", () => {
       parserVersion: "test-v1",
     } satisfies EvidenceAnchor;
 
-    await expect(
+    await expectEvidenceCode(
       validateEvidenceAnchor(
         escapedAnchor,
         [escapedSource],
         localPlanningPolicy,
       ),
-    ).resolves.toMatchObject({ raw: 3 });
+      "predicate_source_type_forbidden",
+      "anchor.predicate",
+    );
+  });
+
+  it("binds predicates to the complete normalized JSON Pointer", async () => {
+    const nestedSource = {
+      ...source("source_tokyo_budget_declared"),
+      content: { unrelated: { maxTotalCny: 20_000 } },
+    } satisfies SourceRef;
+    const nestedAnchor = {
+      ...anchor("anchor_budget_ceiling"),
+      jsonPointer: "/unrelated/maxTotalCny",
+    } as EvidenceAnchor;
+
+    await expectEvidenceCode(
+      validateEvidenceAnchor(
+        nestedAnchor,
+        [nestedSource],
+        localPlanningPolicy,
+      ),
+      "predicate_source_type_forbidden",
+      "anchor.predicate",
+    );
+  });
+
+  it("fails closed for an unmapped root JSON Pointer", async () => {
+    await expectEvidenceCode(
+      validateEvidenceAnchor(
+        {
+          ...anchor("anchor_budget_ceiling"),
+          jsonPointer: "",
+        } as EvidenceAnchor,
+        tokyoFixture.sources,
+        localPlanningPolicy,
+      ),
+      "predicate_source_type_forbidden",
+      "anchor.predicate",
+    );
+  });
+
+  it("does not treat an object numeric key as an allowed array index", async () => {
+    const originalSource = source(
+      "source_attraction_wangan_digital_art_v1",
+    );
+    const objectIndexSource = {
+      ...originalSource,
+      content: { closedWeekdays: { "0": "Tuesday" } },
+    } satisfies SourceRef;
+
+    await expectEvidenceCode(
+      validateEvidenceAnchor(
+        anchor("anchor_attraction_closed_tuesday"),
+        [objectIndexSource],
+        localPlanningPolicy,
+      ),
+      "predicate_source_type_forbidden",
+      "anchor.predicate",
+    );
+  });
+
+  it("never reflects an untrusted pointer token in an error", async () => {
+    const secret = "REMOTE_RAW_SECRET";
+    const bad = {
+      ...anchor("anchor_budget_ceiling"),
+      jsonPointer: `/${secret}`,
+    } as EvidenceAnchor;
+
+    let caught: unknown;
+    try {
+      await validateEvidenceAnchor(
+        bad,
+        tokyoFixture.sources,
+        localPlanningPolicy,
+      );
+    } catch (error) {
+      caught = error;
+    }
+
+    expect(caught).toMatchObject({
+      name: "EvidenceError",
+      code: "json_pointer_missing",
+    });
+    expect(String((caught as Error).message)).not.toContain(secret);
+    expect((caught as EvidenceError).path).not.toContain(secret);
+  });
+
+  it("requires runtime anchor IDs to use the anchor namespace", async () => {
+    await expectEvidenceCode(
+      validateEvidenceAnchor(
+        {
+          ...anchor("anchor_budget_ceiling"),
+          id: "sim_evidence_budget",
+        } as unknown as EvidenceAnchor,
+        tokyoFixture.sources,
+        localPlanningPolicy,
+      ),
+      "factual_id_invalid",
+      "anchor.id",
+    );
+  });
+
+  it("returns detached anchor and source snapshots after hashing", async () => {
+    const mutableAnchor = { ...anchor("anchor_budget_ceiling") };
+    const fixtureSource = source("source_tokyo_budget_declared");
+    const mutableSource = {
+      ...fixtureSource,
+      content: structuredClone(fixtureSource.content),
+      allowedUses: [...fixtureSource.allowedUses],
+    };
+    const originalLocator = mutableSource.locator;
+    const operation = validateEvidenceAnchor(
+      mutableAnchor,
+      [mutableSource],
+      localPlanningPolicy,
+    );
+    mutableAnchor.id = domainIds.evidenceAnchor("anchor_mutated_after_call");
+    mutableSource.locator = "local://mutated-after-call";
+
+    await expect(operation).resolves.toMatchObject({
+      anchor: { id: domainIds.evidenceAnchor("anchor_budget_ceiling") },
+      source: { locator: originalLocator },
+      raw: 20_000,
+    });
   });
 
   it("does not execute an own locator getter", async () => {
@@ -413,7 +673,7 @@ describe("EvidenceAnchor grounding", () => {
         localPlanningPolicy,
       ),
       "json_pointer_accessor",
-      "source.content/feedback",
+      "source.content",
     );
     expect(getterCalls).toBe(0);
   });
@@ -427,7 +687,7 @@ describe("EvidenceAnchor grounding", () => {
     await expectEvidenceCode(
       validateEvidenceAnchor(bad, tokyoFixture.sources, localPlanningPolicy),
       "json_pointer_missing",
-      "source.content/toString",
+      "source.content.pointer[0]",
     );
   });
 
@@ -773,6 +1033,28 @@ describe("ClaimCandidate validation", () => {
     );
   });
 
+  it("requires claim evidence references to use the anchor namespace", async () => {
+    const fakeId = "sim_evidence_budget";
+    const fakeAnchor = {
+      ...anchor("anchor_budget_ceiling"),
+      id: fakeId,
+    } as unknown as EvidenceAnchor;
+
+    await expectEvidenceCode(
+      validateClaimCandidate(
+        {
+          ...validCandidate,
+          evidenceRefs: [fakeId as ClaimCandidate["evidenceRefs"][number]],
+        },
+        [fakeAnchor],
+        tokyoFixture.sources,
+        localPlanningPolicy,
+      ),
+      "factual_id_invalid",
+      "candidate.evidenceRefs[0]",
+    );
+  });
+
   it("requires every evidence reference to exist", async () => {
     await expectEvidenceCode(
       validateClaimCandidate(
@@ -803,6 +1085,31 @@ describe("ClaimCandidate validation", () => {
         tokyoFixture.sources,
         localPlanningPolicy,
       ),
+      "quote_hash_mismatch",
+      "anchor.quoteHash",
+    );
+  });
+
+  it("snapshots every referenced anchor before the first hash awaits", async () => {
+    const original = anchor("anchor_budget_ceiling");
+    const mutableSecond = {
+      ...original,
+      id: domainIds.evidenceAnchor("anchor_budget_ceiling_second"),
+      quoteHash: "f".repeat(64),
+    };
+    const operation = validateClaimCandidate(
+      {
+        ...validCandidate,
+        evidenceRefs: [original.id, mutableSecond.id],
+      },
+      [original, mutableSecond],
+      tokyoFixture.sources,
+      localPlanningPolicy,
+    );
+    mutableSecond.quoteHash = original.quoteHash;
+
+    await expectEvidenceCode(
+      operation,
       "quote_hash_mismatch",
       "anchor.quoteHash",
     );
@@ -895,6 +1202,25 @@ describe("ClaimCandidate validation", () => {
       ),
       "premise_ref_missing",
       "candidate.premiseIds[0]",
+    );
+  });
+
+  it("requires every premise to have its own evidence-source provenance", async () => {
+    await expectEvidenceCode(
+      validateClaimCandidate(
+        {
+          ...validCandidate,
+          premiseIds: [
+            domainIds.sourceRef("source_tokyo_budget_declared"),
+            domainIds.planVersion("plan_version_tokyo_v3"),
+          ],
+        },
+        tokyoFixture.evidenceAnchors,
+        tokyoFixture.sources,
+        localPlanningPolicy,
+      ),
+      "premise_ref_missing",
+      "candidate.premiseIds[1]",
     );
   });
 
@@ -1011,7 +1337,7 @@ describe("ClaimCandidate validation", () => {
         localPlanningPolicy,
       ),
       "premise_ref_missing",
-      "candidate.premiseIds",
+      "candidate.premiseIds[0]",
     );
   });
 
@@ -1100,6 +1426,22 @@ describe("HypothesisCandidate grounding", () => {
     );
   });
 
+  it("requires hypothesis evidence references to use the anchor namespace", async () => {
+    await expectEvidenceCode(
+      validateHypothesisCandidate(
+        {
+          ...validHypothesis,
+          evidenceRefs: [
+            "sim_evidence_budget" as typeof validHypothesis.evidenceRefs[number],
+          ],
+        },
+        hypothesisRequest,
+      ),
+      "factual_id_invalid",
+      "hypothesis.evidenceRefs[0]",
+    );
+  });
+
   it("requires hypothesis evidence to cover its claim premise evidence", async () => {
     await expectEvidenceCode(
       validateHypothesisCandidate(
@@ -1165,6 +1507,26 @@ describe("HypothesisCandidate grounding", () => {
       "request.claimCandidates[0]",
     );
     expect(reads).toBe(0);
+  });
+
+  it("cannot inject a missing premise by mutating a claim ID during hashing", async () => {
+    const mutableClaim = {
+      ...validSidecarCandidate,
+      evidenceRefs: [...validSidecarCandidate.evidenceRefs],
+      premiseIds: [...validSidecarCandidate.premiseIds],
+    };
+    const fabricatedId = domainIds.claim("claim_fabricated_async");
+    const operation = validateHypothesisCandidate(
+      { ...validHypothesis, premiseIds: [fabricatedId] },
+      { ...hypothesisRequest, claimCandidates: [mutableClaim] },
+    );
+    mutableClaim.id = fabricatedId;
+
+    await expectEvidenceCode(
+      operation,
+      "premise_ref_missing",
+      "hypothesis.premiseIds[0]",
+    );
   });
 
   it("returns a sanitized hypothesis snapshot after asynchronous grounding", async () => {
