@@ -328,6 +328,42 @@ describe("Tokyo family golden fixture", () => {
     ).toBe(true);
   });
 
+  it("offers two current four-person hotel alternatives with approved deltas", () => {
+    const hotel = tokyoFixture.inventory.find(
+      (snapshot) => snapshot.entityType === "hotel",
+    );
+    const source = tokyoFixture.sources.find(
+      (item) => item.id === hotel?.sourceRef,
+    );
+    const expectedOffers = [
+      {
+        offerId: "offer_tokyo_bay_family_4_minimal",
+        displayName: "东京湾家庭酒店 · 四人家庭房",
+        roomCapacity: 4,
+        totalStayCny: 6_820,
+        available: true,
+        asOf: "2026-09-01T20:00:00+08:00",
+        expiresAt: "2026-09-02T20:00:00+08:00",
+      },
+      {
+        offerId: "offer_tokyo_accessible_family_4_comfort",
+        displayName: "东京无障碍家庭酒店",
+        roomCapacity: 4,
+        totalStayCny: 7_280,
+        available: true,
+        asOf: "2026-09-01T20:00:00+08:00",
+        expiresAt: "2026-09-02T20:00:00+08:00",
+      },
+    ];
+
+    expect(hotel?.fields).toMatchObject({
+      roomCapacity: 3,
+      totalStayCny: 6_200,
+      offers: expectedOffers,
+    });
+    expect(source?.content).toMatchObject({ offers: expectedOffers });
+  });
+
   it("grounds the attraction ticket total in source, episode, inventory, and evidence", () => {
     const sourceId = domainIds.sourceRef("source_attraction_wangan_digital_art_v1");
     const episodeId = domainIds.episode("episode_tokyo_attraction_snapshot");
