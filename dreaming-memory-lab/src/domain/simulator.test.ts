@@ -450,6 +450,7 @@ describe("deterministic scenario simulation", () => {
     expect(scenarios).toEqual(replayed);
     for (const scenario of scenarios) {
       expect(scenario.hypothetical).toBe(true);
+      expect(scenario.hypothesisIds).toEqual([]);
       expect(scenario.patch.length).toBeGreaterThan(0);
       expect(new Set(scenario.patch.map((operation) => operation.id)).size).toBe(
         scenario.patch.length,
@@ -849,6 +850,15 @@ describe("deterministic scenario simulation", () => {
 });
 
 describe("dynamic premise freshness", () => {
+  const budgetClaim = (fixture: DreamFixture): Claim | undefined => {
+    const constraint = fixture.constraints.find(
+      (item) => item.category === "budget",
+    );
+    return fixture.claims.find(
+      (claim) => claim.id === constraint?.sourceClaimIds[0],
+    );
+  };
+
   const setInventoryTimes = (
     fixture: DreamFixture,
     field: "asOf" | "expiresAt",
@@ -895,6 +905,71 @@ describe("dynamic premise freshness", () => {
     );
     expect(scenarios.every((scenario) => !scenario.feasible)).toBe(true);
     expect(scenarios.every((scenario) => !scenario.zeroHardConflict)).toBe(true);
+  });
+
+  it.each([
+    ["future validFrom", "validFrom", "2026-09-01T21:31:00+08:00"],
+    ["future recordedAt", "recordedAt", "2026-09-01T21:31:00+08:00"],
+    ["malformed validFrom", "validFrom", "not-a-time"],
+    ["malformed validTo", "validTo", "2026-02-31T21:00:00+08:00"],
+    ["malformed recordedAt", "recordedAt", ""],
+  ] as const)(
+    "treats a required Claim with %s as planning-only",
+    (_label, field, value) => {
+      const unknown = cloneFixture();
+      const claim = budgetClaim(unknown);
+      expect(claim).toBeDefined();
+      if (!claim) return;
+      claim[field] = value;
+
+      const scenarios = simulateScenarios(unknown, detectConflicts(unknown));
+      expect(scenarios).toHaveLength(2);
+      expect(
+        scenarios.map(({ status, feasible, zeroHardConflict }) => ({
+          status,
+          feasible,
+          zeroHardConflict,
+        })),
+      ).toEqual([
+        { status: "planning_only", feasible: false, zeroHardConflict: false },
+        { status: "planning_only", feasible: false, zeroHardConflict: false },
+      ]);
+    },
+  );
+
+  it("treats a required Claim whose validTo equals fixedClock as expired", () => {
+    const expired = cloneFixture();
+    const claim = budgetClaim(expired);
+    expect(claim).toBeDefined();
+    if (!claim) return;
+    claim.validTo = "2026-09-01T22:30:00+09:00";
+
+    const scenarios = simulateScenarios(expired, detectConflicts(expired));
+    expect(scenarios).toHaveLength(2);
+    expect(
+      scenarios.map(({ status, feasible, zeroHardConflict }) => ({
+        status,
+        feasible,
+        zeroHardConflict,
+      })),
+    ).toEqual([
+      { status: "needs_refresh", feasible: false, zeroHardConflict: false },
+      { status: "needs_refresh", feasible: false, zeroHardConflict: false },
+    ]);
+  });
+
+  it("keeps a required Claim without validTo current", () => {
+    const current = cloneFixture();
+    const claim = budgetClaim(current);
+    expect(claim).toBeDefined();
+    if (!claim) return;
+    delete claim.validTo;
+
+    const scenarios = simulateScenarios(current, detectConflicts(current));
+    expect(scenarios).toHaveLength(2);
+    expect(scenarios.every((scenario) => scenario.status === "feasible")).toBe(
+      true,
+    );
   });
 
   it.each(["not-a-timestamp", ""])(

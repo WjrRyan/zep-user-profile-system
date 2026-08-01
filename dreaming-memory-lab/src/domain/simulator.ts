@@ -946,6 +946,7 @@ function requiredDynamicPremiseStatus(
   fixture: DreamFixture,
   plan: PlanVersion,
   accommodation: AccommodationFact | undefined,
+  premiseClaims: Claim[],
 ): TimeStatus {
   const required = selectedDynamicInventory(
     fixture,
@@ -970,27 +971,44 @@ function requiredDynamicPremiseStatus(
       ),
     );
   }
+  statuses.push(
+    ...premiseClaims.map((claim) =>
+      getClaimTimeStatus(claim, fixture.fixedClock),
+    ),
+  );
   return combineTimeStatuses(statuses);
 }
 
-function isClaimCurrent(claim: Claim, fixedClock: string): boolean {
+function getClaimTimeStatus(claim: Claim, fixedClock: string): TimeStatus {
   const clock = parseZonedTimestamp(fixedClock);
+  const recordedAt = parseZonedTimestamp(claim.recordedAt);
   const validFrom =
     claim.validFrom === undefined
       ? undefined
       : parseZonedTimestamp(claim.validFrom);
   const validTo =
     claim.validTo === undefined ? undefined : parseZonedTimestamp(claim.validTo);
-  if (clock === undefined) return false;
-  if (claim.validFrom !== undefined && validFrom === undefined) return false;
-  if (claim.validTo !== undefined && validTo === undefined) return false;
-  if (validFrom !== undefined && clock < validFrom) {
-    return false;
+  if (clock === undefined || recordedAt === undefined) return "unknown";
+  if (claim.validFrom !== undefined && validFrom === undefined) {
+    return "unknown";
   }
-  if (validTo !== undefined && clock >= validTo) {
-    return false;
+  if (claim.validTo !== undefined && validTo === undefined) return "unknown";
+  if (
+    validFrom !== undefined &&
+    validTo !== undefined &&
+    validTo <= validFrom
+  ) {
+    return "unknown";
   }
-  return true;
+  if (validTo !== undefined && validTo <= clock) return "expired";
+  if (clock < recordedAt || (validFrom !== undefined && clock < validFrom)) {
+    return "unknown";
+  }
+  return "current";
+}
+
+function isClaimCurrent(claim: Claim, fixedClock: string): boolean {
+  return getClaimTimeStatus(claim, fixedClock) === "current";
 }
 
 function claimRecordedInstant(claim: Claim): number | undefined {
@@ -1093,6 +1111,31 @@ function assertClaimProvenance(
     }
   }
   return claim;
+}
+
+function selectedPremiseClaims(
+  fixture: DreamFixture,
+  rankingClaims: Claim[],
+): Claim[] {
+  const selected = new Map<Claim["id"], Claim>();
+  for (const constraint of activeHardConstraints(fixture)) {
+    if (constraint.sourceClaimIds.length === 0) {
+      throw new TypeError(
+        `scenario provenance missing claim for constraint ${constraint.id}`,
+      );
+    }
+    for (const claimId of constraint.sourceClaimIds) {
+      const claim = assertClaimProvenance(fixture, claimId);
+      selected.set(claim.id, claim);
+    }
+  }
+  for (const rankingClaim of rankingClaims) {
+    const claim = assertClaimProvenance(fixture, rankingClaim.id);
+    selected.set(claim.id, claim);
+  }
+  return [...selected.values()].sort((left, right) =>
+    codePointCompare(left.id, right.id),
+  );
 }
 
 function conflictInputSignature(conflicts: Conflict[]): string {
@@ -1255,23 +1298,9 @@ function factualPremises(
   fixture: DreamFixture,
   plan: PlanVersion,
   accommodation: AccommodationFact | undefined,
-  rankingClaims: Claim[],
+  premiseClaims: Claim[],
 ): FactualPremiseId[] {
   const constraints = activeHardConstraints(fixture);
-  const constraintClaims = constraints.flatMap((constraint) => {
-    if (constraint.sourceClaimIds.length === 0) {
-      throw new TypeError(
-        `scenario provenance missing claim for constraint ${constraint.id}`,
-      );
-    }
-    return constraint.sourceClaimIds.map((claimId) =>
-      assertClaimProvenance(fixture, claimId),
-    );
-  });
-  const claims = [
-    ...constraintClaims,
-    ...rankingClaims.map((claim) => assertClaimProvenance(fixture, claim.id)),
-  ];
   const inventory = selectedDynamicInventory(
     fixture,
     plan,
@@ -1289,7 +1318,7 @@ function factualPremises(
   return stableUnique<FactualPremiseId>([
     fixture.plan.id,
     ...constraints.map((constraint) => constraint.id),
-    ...claims.map((claim) => claim.id),
+    ...premiseClaims.map((claim) => claim.id),
     ...inventory.map((snapshot) => snapshot.id),
     ...inventory.map((snapshot) => snapshot.sourceRef),
   ]);
@@ -1366,10 +1395,15 @@ function evaluateBranch(
   const accommodation = branchAccommodation(fixture, template);
   const patch = buildBranchPatch(fixture, conflicts, template);
   const validation = validateScenarioPatch(fixture, patch);
+  const premiseClaims = selectedPremiseClaims(
+    fixture,
+    preference.premiseClaims,
+  );
   const premiseStatus = requiredDynamicPremiseStatus(
     fixture,
     validation.patchedPlan,
     accommodation,
+    premiseClaims,
   );
   const preferencePenalty =
     preference.value === "none" || preference.value === template.kind ? 0 : 1;
@@ -1386,7 +1420,7 @@ function evaluateBranch(
     fixture,
     validation.patchedPlan,
     accommodation,
-    preference.premiseClaims,
+    premiseClaims,
   );
   const metrics = {
     ...validation.metrics,
@@ -1396,11 +1430,7 @@ function evaluateBranch(
   } as unknown as Record<string, number>;
   const common = {
     id: template.id,
-    hypothesisIds: [
-      domainIds.hypothesis("hypothesis_capacity_mismatch"),
-      domainIds.hypothesis("hypothesis_mobility_pacing"),
-      domainIds.hypothesis("hypothesis_opening_replacement"),
-    ],
+    hypothesisIds: [],
     assumptions: makeAssumptions(template.id, template.kind, premiseIds),
     simulationValues: makeSimulationValues(
       template.id,
