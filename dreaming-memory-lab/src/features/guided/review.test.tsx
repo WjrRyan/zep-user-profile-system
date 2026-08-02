@@ -237,6 +237,35 @@ describe("Review & Versions", () => {
     expect(store.getSnapshot().projection?.reviewActions).toHaveLength(0);
   });
 
+  it("clears a corrupted-storage preview without claiming a real reset", () => {
+    const resetDemo = vi.fn(async () => {});
+    const resetFailure = vi.fn();
+    const snapshot: LabStoreSnapshot = {
+      ...snapshotOf(initialProjection, "failed"),
+      failurePreview: {
+        code: "corrupted_storage",
+        message: "preview only",
+        recoverable: true,
+        blocksCommit: true,
+      },
+    };
+
+    render(
+      <ReviewVersions
+        snapshot={snapshot}
+        commands={stubCommands({ resetDemo, resetFailure })}
+      />,
+    );
+
+    fireEvent.click(
+      screen.getByRole("button", {
+        name: "清除预览并保留可信投影",
+      }),
+    );
+    expect(resetFailure).toHaveBeenCalledTimes(1);
+    expect(resetDemo).not.toHaveBeenCalled();
+  });
+
   it("shows an earlier reversal as history after an alternate V4 becomes the active head", async () => {
     const store = await createReviewStore();
     await store.commands.acceptPlan("proposal_comfort_first");
@@ -277,12 +306,12 @@ describe("Review & Versions", () => {
 
 describe("safe failure recovery", () => {
   it.each([
-    ["adapter_timeout", "本地 Sidecar 超时", "切回 Local Deterministic 后重试"],
+    ["adapter_timeout", "本地 Sidecar 超时", "清除预览并保留最近可信投影"],
     ["stale_snapshot", "冻结快照后出现了新事件", "基于最新事件重新 Dream"],
     ["expired_inventory", "必要库存已过期", "刷新库存后重新推演"],
     ["no_feasible_branch", "没有满足全部硬约束的分支", "不会推荐或提交不安全方案"],
     ["invalid_evidence", "证据锚点校验失败", "检查来源链"],
-    ["corrupted_storage", "本地演示状态损坏", "重置 Demo 恢复"],
+    ["corrupted_storage", "本地演示状态损坏", "真实损坏状态需要重置 Demo"],
   ] as const)("explains %s with its cause and safe recovery", (code, cause, recovery) => {
     render(<FailurePanel problem={{ code, message: cause, recoverable: true }} />);
 

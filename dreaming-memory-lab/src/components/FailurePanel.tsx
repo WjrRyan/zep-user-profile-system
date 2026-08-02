@@ -23,7 +23,8 @@ const failureGuidance: Record<SafeFailureCode, FailureGuidance> = {
   adapter_timeout: {
     title: "Adapter 没有在时限内返回",
     cause: "本地 Sidecar 超时；没有写入任何派生结果。",
-    recovery: "切回 Local Deterministic 后重试。",
+    recovery:
+      "清除预览并保留最近可信投影；生产接入 Sidecar 时可再切回 Local Deterministic。",
   },
   stale_snapshot: {
     title: "冻结快照已经落后",
@@ -48,7 +49,7 @@ const failureGuidance: Record<SafeFailureCode, FailureGuidance> = {
   corrupted_storage: {
     title: "本地状态无法可信重放",
     cause: "本地演示状态损坏；系统已回退到只读 Fixture。",
-    recovery: "重置 Demo 恢复。",
+    recovery: "真实损坏状态需要重置 Demo；预览状态只需清除预览。",
   },
 };
 

@@ -6,6 +6,7 @@ import {
 } from "react";
 
 import { AppShell } from "../components/AppShell";
+import { FailurePanel } from "../components/FailurePanel";
 import { DreamRunView } from "../features/guided/DreamRunView";
 import { GuidedDemo } from "../features/guided/GuidedDemo";
 import { ReviewVersions } from "../features/guided/ReviewVersions";
@@ -142,6 +143,16 @@ export function App({
       onRouteChange={changeRoute}
       onPerspectiveChange={changePerspective}
     >
+      {snapshot.readOnly && snapshot.warning !== null ? (
+        <div className="app-shell__recovery">
+          <FailurePanel
+            problem={snapshot.warning}
+            recoveryLabel="重置 Demo"
+            onRecover={() => void store.commands.resetDemo()}
+            focusOnMount
+          />
+        </div>
+      ) : null}
       {surface}
     </AppShell>
   );

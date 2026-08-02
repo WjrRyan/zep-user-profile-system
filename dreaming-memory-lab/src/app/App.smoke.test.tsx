@@ -1,5 +1,8 @@
-import { act, render, screen } from "@testing-library/react";
-import { createLabStore } from "../state/labStore";
+import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import {
+  createLabStore,
+  type StorageLike,
+} from "../state/labStore";
 import { App } from "./App";
 
 it("renders the Dreaming Memory Lab identity", () => {
@@ -31,4 +34,22 @@ it("mounts the real Dream Run, Wake, and Review surfaces by default", async () =
     "data-phase",
     "wake",
   );
+});
+
+it("offers a real reset path when persisted state cannot be trusted", async () => {
+  const storage: StorageLike = {
+    getItem: () => "{not-json",
+    setItem: vi.fn(),
+    removeItem: vi.fn(),
+  };
+  const store = createLabStore({ storage });
+  await store.ready;
+
+  render(<App store={store} />);
+  expect(screen.getByRole("alert")).toHaveTextContent("本地状态无法可信重放");
+
+  fireEvent.click(screen.getByRole("button", { name: "重置 Demo" }));
+  await waitFor(() => expect(store.getSnapshot().readOnly).toBe(false));
+  expect(storage.removeItem).toHaveBeenCalledTimes(1);
+  expect(screen.queryByRole("alert")).not.toBeInTheDocument();
 });

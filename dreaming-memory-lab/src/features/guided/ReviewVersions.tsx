@@ -191,6 +191,10 @@ export function ReviewVersions({
     snapshot.readOnly ||
     snapshot.failurePreview !== null ||
     snapshot.error !== null;
+  const recoverProblem = () => {
+    if (snapshot.readOnly) void commands.resetDemo();
+    else commands.resetFailure();
+  };
 
   const perform = async (
     label: string,
@@ -216,8 +220,8 @@ export function ReviewVersions({
         {activeProblem === null ? null : (
           <FailurePanel
             problem={activeProblem}
-            onRecover={commands.resetFailure}
-            recoveryLabel="返回可信状态"
+            onRecover={recoverProblem}
+            recoveryLabel={snapshot.readOnly ? "重置 Demo" : "返回可信状态"}
             focusOnMount
           />
         )}
@@ -455,13 +459,8 @@ export function ReviewVersions({
         {activeProblem === null ? null : (
           <FailurePanel
             problem={activeProblem}
-            onRecover={commands.resetFailure}
-            recoveryLabel={
-              activeProblem.code === "corrupted_storage" ||
-              activeProblem.code === "storage_corrupt"
-                ? "重置 Demo"
-                : "清除预览并保留可信投影"
-            }
+            onRecover={recoverProblem}
+            recoveryLabel={snapshot.readOnly ? "重置 Demo" : "清除预览并保留可信投影"}
             focusOnMount
           />
         )}
