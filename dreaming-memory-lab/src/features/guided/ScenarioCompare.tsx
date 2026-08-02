@@ -8,6 +8,7 @@ export interface ScenarioCompareProps {
   projection: ReviewProjection | null;
   snapshot: LabStoreSnapshot;
   commands: LabCommands;
+  snapshotBlocked: boolean;
   onViewEvidence: (proposalId: string, trigger: HTMLButtonElement) => void;
 }
 
@@ -51,12 +52,36 @@ function branchAsOf(
   return [...values].join(" · ") || "not-recorded";
 }
 
+export function proposalReviewBlockReason(
+  proposal: Proposal,
+  scenario: Scenario,
+  activePlanId: string,
+): string | null {
+  if (
+    scenario.status !== "feasible" ||
+    !scenario.feasible ||
+    !scenario.zeroHardConflict ||
+    scenario.hardViolations.length !== 0
+  ) {
+    return "Scenario 不可行或仍有硬冲突；该分支不可选择或进入审核。";
+  }
+  if (proposal.basePlanVersionId !== activePlanId) {
+    return "Proposal 基于旧的 Plan head；当前版本已前进，请重新 Dream。";
+  }
+  if (proposal.reviewStatus !== "ready" || proposal.timeStatus !== "current") {
+    return "Proposal 不是 ready / current；请刷新并重新 Dream 后再审核。";
+  }
+  return null;
+}
+
 function BranchCard({
   scenario,
   proposal,
   selected,
   snapshot,
   commands,
+  snapshotBlocked,
+  activePlanId,
   onViewEvidence,
 }: {
   scenario: Scenario;
@@ -64,6 +89,8 @@ function BranchCard({
   selected: boolean;
   snapshot: LabStoreSnapshot;
   commands: LabCommands;
+  snapshotBlocked: boolean;
+  activePlanId: string;
   onViewEvidence: ScenarioCompareProps["onViewEvidence"];
 }) {
   const title = branchTitle(scenario);
@@ -74,12 +101,19 @@ function BranchCard({
   const stairs = simulationValue(scenario, "unavoidable_stairs");
   const closedAttractions = numericSimulation(scenario, "closed_attractions");
   const disturbance = scenario.metrics.disturbanceScore;
+  const localBlockReason = proposalReviewBlockReason(
+    proposal,
+    scenario,
+    activePlanId,
+  );
+  const blocked = snapshotBlocked || localBlockReason !== null;
 
   return (
     <article
       className="scenario-card scenario-card--hypothetical"
       aria-label={title}
       data-selected={selected ? "true" : "false"}
+      data-reviewable={blocked ? "false" : "true"}
     >
       <header>
         <div>
@@ -133,16 +167,27 @@ function BranchCard({
         <span>未预订</span>
       </div>
 
+      {localBlockReason === null ? null : (
+        <p className="trace-warning" role="alert">
+          {localBlockReason}
+        </p>
+      )}
+
       <div className="scenario-card__actions">
-        <button type="button" onClick={() => commands.selectScenario(scenario.id)}>
+        <button
+          type="button"
+          aria-pressed={selected}
+          disabled={blocked}
+          onClick={() => commands.selectScenario(scenario.id)}
+        >
           {selected ? `已选择${title}` : `选择${title}`}
         </button>
         <button
           type="button"
-          aria-label={`查看房型证据 · ${title}`}
+          aria-label={`查看为何需要换房的基线风险证据 · ${title}`}
           onClick={(event) => onViewEvidence(proposal.id, event.currentTarget)}
         >
-          查看房型证据
+          查看为何需要换房的基线风险证据
         </button>
       </div>
     </article>
@@ -154,6 +199,7 @@ export function ScenarioCompare({
   projection,
   snapshot,
   commands,
+  snapshotBlocked,
   onViewEvidence,
 }: ScenarioCompareProps) {
   const plan = snapshot.fixture.plan;
@@ -166,6 +212,10 @@ export function ScenarioCompare({
   ).length;
   const proposals = projection?.proposals ?? run.proposals;
   const scenarios = projection?.scenarios ?? run.scenarios;
+  const activePlanId =
+    projection?.activePlan.id ??
+    snapshot.projection?.activePlan.id ??
+    snapshot.fixture.plan.id;
   const currentAsOf = [...new Set(snapshot.fixture.inventory.map((item) => item.asOf))].join(
     " · ",
   );
@@ -185,7 +235,7 @@ export function ScenarioCompare({
         </header>
         <div className="scenario-card__price">
           <strong>{currency.format(plan.totalCny)}</strong>
-          <span>已保存 · 尚未验证新约束</span>
+          <span>已检出 {run.conflicts.length} 个硬冲突</span>
         </div>
         <dl className="scenario-metrics">
           <div>
@@ -235,6 +285,8 @@ export function ScenarioCompare({
             selected={snapshot.selectedScenarioId === scenario.id}
             snapshot={snapshot}
             commands={commands}
+            snapshotBlocked={snapshotBlocked}
+            activePlanId={activePlanId}
             onViewEvidence={onViewEvidence}
           />
         );

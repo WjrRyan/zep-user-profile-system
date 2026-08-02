@@ -5,7 +5,7 @@ import type { ReviewProjection } from "../../domain/review";
 import type { DreamRunResult } from "../../domain/runDream";
 import type { MemoryProposal } from "../../domain/types";
 import type { LabCommands, LabStoreSnapshot } from "../../state/labStore";
-import { ScenarioCompare } from "./ScenarioCompare";
+import { proposalReviewBlockReason, ScenarioCompare } from "./ScenarioCompare";
 
 export interface WakeReportProps {
   run: DreamRunResult | null;
@@ -15,12 +15,16 @@ export interface WakeReportProps {
 }
 
 function CandidateMemory({ proposal }: { proposal: MemoryProposal }) {
+  const titleId = `candidate-memory-${proposal.id}-title`;
+  const supportId = `candidate-memory-${proposal.id}-support-title`;
+  const counterId = `candidate-memory-${proposal.id}-counter-title`;
+
   return (
-    <article className="candidate-memory" aria-label="Candidate Memory">
+    <article className="candidate-memory" aria-labelledby={titleId}>
       <header>
         <div>
           <span>CANDIDATE MEMORY · 模型推断</span>
-          <h3>家庭与长辈旅行偏好低步行强度与下午留白</h3>
+          <h3 id={titleId}>家庭与长辈旅行偏好低步行强度与下午留白</h3>
         </div>
         <div className="candidate-memory__state">
           <strong>{proposal.status}</strong>
@@ -48,9 +52,14 @@ function CandidateMemory({ proposal }: { proposal: MemoryProposal }) {
         </div>
       </dl>
 
+      <p className="candidate-memory__confidence">
+        cognitive confidence {proposal.candidateClaim.cognitiveConfidence} ·{" "}
+        {proposal.candidateClaim.kind}
+      </p>
+
       <div className="candidate-memory__evidence">
-        <section aria-labelledby="support-evidence-title">
-          <h4 id="support-evidence-title">
+        <section aria-labelledby={supportId}>
+          <h4 id={supportId}>
             {proposal.supportEvidenceAnchors.length} 条支持证据
           </h4>
           <ul>
@@ -62,8 +71,8 @@ function CandidateMemory({ proposal }: { proposal: MemoryProposal }) {
             ))}
           </ul>
         </section>
-        <section aria-labelledby="counter-evidence-title">
-          <h4 id="counter-evidence-title">
+        <section aria-labelledby={counterId}>
+          <h4 id={counterId}>
             {proposal.counterEvidenceAnchors.length === 0
               ? "counterEvidenceAnchors []"
               : `${proposal.counterEvidenceAnchors.length} 条反向证据`}
@@ -110,6 +119,36 @@ export function WakeReport({
   // Review & Versions and must not rewrite this historical candidate as applied.
   const memoryProposals = run.memoryProposals;
   const report = run.wakeReport;
+  const proposals = projection?.proposals ?? run.proposals;
+  const scenarios = projection?.scenarios ?? run.scenarios;
+  const selectedScenario = scenarios.find(
+    (scenario) => scenario.id === snapshot.selectedScenarioId,
+  );
+  const selectedProposal = proposals.find(
+    (proposal) => proposal.scenarioId === snapshot.selectedScenarioId,
+  );
+  const selectedBlockReason =
+    selectedScenario === undefined || selectedProposal === undefined
+      ? "尚未选择可审核方案。"
+      : proposalReviewBlockReason(
+          selectedProposal,
+          selectedScenario,
+          projection?.activePlan.id ??
+            snapshot.projection?.activePlan.id ??
+            snapshot.fixture.plan.id,
+        );
+  const snapshotBlockReason = run.newEventsPending
+    ? "冻结后出现新事件，当前方案不可选择或审核"
+    : snapshot.phase === "dreaming"
+      ? "Dream 正在运行，当前方案不可选择或审核"
+      : snapshot.readOnly ||
+          snapshot.error !== null ||
+          snapshot.failurePreview !== null ||
+          snapshot.phase === "failed"
+        ? "当前状态不可选择或审核"
+        : null;
+  const snapshotBlocked = snapshotBlockReason !== null;
+  const reviewBlocked = snapshotBlocked || selectedBlockReason !== null;
 
   return (
     <section className="wake-report" aria-labelledby="wake-report-title">
@@ -134,6 +173,19 @@ export function WakeReport({
           </div>
         </dl>
       </header>
+
+      {snapshotBlockReason === null ? null : (
+        <div className="trace-warning" role="alert">
+          <strong>{snapshotBlockReason}</strong>
+          <p>
+            {run.newEventsPending
+              ? "请重新运行 Dream，以新的 snapshot 生成可审核方案。"
+              : snapshot.failurePreview?.message ??
+                snapshot.error?.message ??
+                "请先完成恢复，再继续审核。"}
+          </p>
+        </div>
+      )}
 
       <section className="wake-section wake-section--memory" aria-label="记忆变化">
         <div className="wake-section__heading">
@@ -165,6 +217,7 @@ export function WakeReport({
           projection={projection}
           snapshot={snapshot}
           commands={commands}
+          snapshotBlocked={snapshotBlocked}
           onViewEvidence={(proposalId, trigger) => {
             evidenceTriggerRef.current = trigger;
             setEvidenceProposalId(proposalId);
@@ -176,8 +229,19 @@ export function WakeReport({
         <div>
           <strong>所有动态前提仍有时间边界</strong>
           <span>草案尚未写入；未发生预订、库存占用或任何外部操作。</span>
+          {reviewBlocked ? (
+            <span>
+              {snapshotBlockReason === null
+                ? selectedBlockReason
+                : "请先恢复当前状态或重新 Dream。"}
+            </span>
+          ) : null}
         </div>
-        <button type="button" onClick={() => commands.setGuidedStep(5)}>
+        <button
+          type="button"
+          disabled={reviewBlocked}
+          onClick={() => commands.setGuidedStep(5)}
+        >
           进入审核与版本
         </button>
       </footer>

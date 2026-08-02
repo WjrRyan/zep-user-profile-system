@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, type RefObject } from "react";
+import { useMemo, useRef, type RefObject } from "react";
 
 import type { ReviewProjection } from "../domain/review";
 import type { DreamRunResult } from "../domain/runDream";
@@ -11,6 +11,7 @@ import type {
   SourceRef,
 } from "../domain/types";
 import type { LabStoreSnapshot } from "../state/labStore";
+import { useModalDialog } from "./useModalDialog";
 
 export interface EvidenceDrawerProps {
   open: boolean;
@@ -117,27 +118,16 @@ export function EvidenceDrawer({
   returnFocusRef,
 }: EvidenceDrawerProps) {
   const closeRef = useRef<HTMLButtonElement>(null);
-  const wasOpenRef = useRef(false);
+  const dialogRef = useModalDialog({
+    open,
+    onClose,
+    initialFocusRef: closeRef,
+    returnFocusRef,
+  });
   const chain = useMemo(
     () => resolveEvidenceChain(proposalId, run, projection, snapshot),
     [projection, proposalId, run, snapshot],
   );
-
-  useEffect(() => {
-    if (!open) {
-      if (wasOpenRef.current) returnFocusRef?.current?.focus();
-      wasOpenRef.current = false;
-      return;
-    }
-
-    wasOpenRef.current = true;
-    closeRef.current?.focus();
-    const closeOnEscape = (event: KeyboardEvent) => {
-      if (event.key === "Escape") onClose();
-    };
-    document.addEventListener("keydown", closeOnEscape);
-    return () => document.removeEventListener("keydown", closeOnEscape);
-  }, [onClose, open, returnFocusRef]);
 
   if (!open) return null;
 
@@ -150,8 +140,10 @@ export function EvidenceDrawer({
         onClick={onClose}
       />
       <aside
+        ref={dialogRef}
         className="drawer evidence-drawer"
         role="dialog"
+        tabIndex={-1}
         aria-modal="true"
         aria-labelledby="evidence-drawer-title"
         aria-describedby="evidence-drawer-description"
@@ -176,21 +168,39 @@ export function EvidenceDrawer({
         ) : (
           <div className="evidence-drawer__body">
             <p className="evidence-path-label">
-              Proposal → Scenario → Claim → EvidenceAnchor → SourceRef
+              Proposal.evidenceRefs → Baseline Risk Claim → EvidenceAnchor → SourceRef
             </p>
+            <section className="trace-warning" aria-labelledby="evidence-meaning-title">
+              <h3 id="evidence-meaning-title">
+                基线风险证据，不是分支库存证明
+              </h3>
+              <p>
+                Proposal.evidenceRefs 回指 Plan V3 的容量风险；原始摘录 3
+                代表 Plan V3 的旧房型容量。分支容量 4 来自 Hypothetical
+                Simulation，不由这个 anchor 单独证明，也不代表已锁定库存。
+              </p>
+            </section>
             <ol className="evidence-chain" aria-label="证据对象链">
               <li>
-                <span>01 · Proposal</span>
+                <span>01 · Proposal · evidenceRefs</span>
                 <strong>{chain.proposal.id}</strong>
                 <p>{chain.proposal.rationale.join(" ")}</p>
               </li>
               <li>
-                <span>02 · Scenario · Hypothetical</span>
+                <span>02 · Scenario Context · Hypothetical</span>
                 <strong>{chain.scenario.id}</strong>
-                <p>{chain.scenario.status} · hardViolations {chain.scenario.hardViolations.length}</p>
+                <p>
+                  {chain.scenario.status} · hardViolations {chain.scenario.hardViolations.length}
+                  {" · "}room_capacity{" "}
+                  {String(
+                    chain.scenario.simulationValues.find(
+                      (item) => item.name === "room_capacity",
+                    )?.value ?? "not-simulated",
+                  )}
+                </p>
               </li>
               <li>
-                <span>03 · Claim · {chain.claim.kind}</span>
+                <span>03 · Baseline Risk Claim · {chain.claim.kind}</span>
                 <strong>{chain.claim.id}</strong>
                 <p>{chain.claim.predicate} = {prettyValue(chain.claim.value)}</p>
               </li>
@@ -217,7 +227,9 @@ export function EvidenceDrawer({
                   {chain.source.expiresAt ?? "not-set"}
                 </span>
               </div>
-              <pre><code>{prettyValue(chain.excerpt)}</code></pre>
+              <pre aria-label="基线原始摘录" tabIndex={0}>
+                <code>{prettyValue(chain.excerpt)}</code>
+              </pre>
               <dl>
                 <div>
                   <dt>quote hash</dt>

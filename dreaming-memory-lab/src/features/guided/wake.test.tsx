@@ -42,7 +42,7 @@ afterEach(() => {
 
 describe("Dream Run product and engineering views", () => {
   it("shows four product stages backed by all eleven immutable kernel stages", () => {
-    render(
+    const rendered = render(
       <DreamRunView
         run={result}
         projection={snapshot.projection}
@@ -63,9 +63,13 @@ describe("Dream Run product and engineering views", () => {
       expect(within(productTrack).getByText(label)).toBeVisible();
     }
 
-    fireEvent.click(screen.getByRole("button", { name: "打开工程轨迹" }));
+    const trigger = screen.getByRole("button", { name: "打开工程轨迹" });
+    trigger.focus();
+    fireEvent.click(trigger);
 
     const drawer = screen.getByRole("dialog", { name: "Engineering Trace" });
+    const close = within(drawer).getByRole("button", { name: "关闭" });
+    expect(close).toHaveFocus();
     const stageList = within(drawer).getByRole("list", {
       name: "11 个不可变内核阶段",
     });
@@ -79,6 +83,23 @@ describe("Dream Run product and engineering views", () => {
     expect(within(drawer).getByText("Plan Content Signature")).toBeVisible();
     expect(within(drawer).getByText("fixture_tokyo_family_v1")).toBeVisible();
     expect(within(drawer).getByText("9 → 12 → 3 → 3 → 2 → 2")).toBeVisible();
+
+    fireEvent.keyDown(document, { key: "Tab" });
+    expect(stageList).toHaveFocus();
+    rendered.rerender(
+      <DreamRunView
+        run={result}
+        projection={snapshot.projection}
+        snapshot={{ ...snapshot, guidedStep: 3, route: "lab" }}
+        commands={commands}
+      />,
+    );
+    expect(stageList).toHaveFocus();
+    fireEvent.keyDown(document, { key: "Tab" });
+    expect(close).toHaveFocus();
+    fireEvent.keyDown(document, { key: "Escape" });
+    expect(screen.queryByRole("dialog", { name: "Engineering Trace" })).not.toBeInTheDocument();
+    expect(trigger).toHaveFocus();
   });
 
   it("warns when the latest watermark advanced after the frozen input", () => {
@@ -127,7 +148,49 @@ describe("Wake Report", () => {
     expect(within(memory).getByText("narration")).toBeVisible();
     expect(within(memory).getByText("2 条支持证据")).toBeVisible();
     expect(within(memory).getByText("counterEvidenceAnchors []")).toBeVisible();
+    expect(
+      within(memory).getByText("cognitive confidence 0.7 · inferred"),
+    ).toBeVisible();
     expect(within(memory).queryByText(/business.?solo/iu)).not.toBeInTheDocument();
+    const title = within(memory).getByRole("heading", {
+      level: 3,
+      name: "家庭与长辈旅行偏好低步行强度与下午留白",
+    });
+    expect(title).toHaveAttribute(
+      "id",
+      "candidate-memory-memory_proposal_family_trip_relaxed_pacing-title",
+    );
+  });
+
+  it("uses a unique accessible heading id for every candidate memory", () => {
+    const duplicated = structuredClone(result);
+    const first = duplicated.memoryProposals[0]!;
+    duplicated.memoryProposals.push({
+      ...first,
+      id: `${first.id}_copy` as typeof first.id,
+    });
+    const { container } = render(
+      <WakeReport
+        run={duplicated}
+        projection={null}
+        snapshot={{ ...snapshot, projection: null, result: duplicated }}
+        commands={commands}
+      />,
+    );
+
+    const headingIds = within(
+      screen.getByRole("region", { name: "记忆变化" }),
+    )
+      .getAllByRole("heading", {
+        level: 3,
+        name: "家庭与长辈旅行偏好低步行强度与下午留白",
+      })
+      .map((heading) => heading.id);
+    expect(headingIds).toHaveLength(2);
+    expect(new Set(headingIds).size).toBe(2);
+    for (const article of container.querySelectorAll(".candidate-memory")) {
+      expect(article.getAttribute("aria-labelledby")).toBeTruthy();
+    }
   });
 
   it("keeps the immutable wake candidate unapplied when current review state later changes", () => {
@@ -174,6 +237,7 @@ describe("Wake Report", () => {
     expect(within(v3).getByText("11.8 km")).toBeVisible();
     expect(within(v3).getByText("3 人")).toBeVisible();
     expect(within(v3).getByText("3 个硬冲突")).toBeVisible();
+    expect(within(v3).getByText("已检出 3 个硬冲突")).toBeVisible();
 
     const minimal = within(itinerary).getByRole("article", {
       name: "极简变更",
@@ -202,10 +266,133 @@ describe("Wake Report", () => {
       expect(within(card).getByText(/expiresAt/u)).toBeVisible();
       expect(within(card).getByText("current")).toBeVisible();
     }
+    expect(
+      within(minimal).getByRole("button", { name: "已选择极简变更" }),
+    ).toHaveAttribute("aria-pressed", "true");
+    expect(
+      within(comfort).getByRole("button", { name: "选择舒适优先" }),
+    ).toHaveAttribute("aria-pressed", "false");
+  });
+
+  it("blocks selection and review when the frozen run has newer events", () => {
+    const staleRun = {
+      ...result,
+      latestWatermark: "episode_010",
+      newEventsPending: true,
+      run: {
+        ...result.run,
+        latestWatermark: "episode_010",
+        newEventsPending: true,
+      },
+    };
+    render(
+      <WakeReport
+        run={staleRun}
+        projection={null}
+        snapshot={{ ...snapshot, projection: null, result: staleRun }}
+        commands={commands}
+      />,
+    );
+
+    expect(screen.getByRole("alert")).toHaveTextContent(
+      "冻结后出现新事件，当前方案不可选择或审核",
+    );
+    expect(screen.getByRole("button", { name: "已选择极简变更" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "选择舒适优先" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "进入审核与版本" })).toBeDisabled();
+  });
+
+  it("blocks snapshot actions while a failure preview owns the surface", () => {
+    render(
+      <WakeReport
+        run={result}
+        projection={snapshot.projection}
+        snapshot={{
+          ...snapshot,
+          phase: "failed",
+          failurePreview: {
+            code: "adapter_timeout",
+            message: "timeout preview",
+            recoverable: true,
+            blocksCommit: true,
+          },
+        }}
+        commands={commands}
+      />,
+    );
+
+    expect(screen.getByRole("alert")).toHaveTextContent(
+      "当前状态不可选择或审核",
+    );
+    expect(screen.getByRole("button", { name: "已选择极简变更" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "选择舒适优先" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "进入审核与版本" })).toBeDisabled();
+  });
+
+  it("blocks each non-ready, non-current, or non-feasible branch with a product warning", () => {
+    const unsafeRun = structuredClone(result);
+    unsafeRun.proposals[0]!.reviewStatus = "stale";
+    unsafeRun.proposals[1]!.timeStatus = "expired";
+    unsafeRun.scenarios[1] = {
+      ...unsafeRun.scenarios[1]!,
+      status: "needs_refresh",
+      feasible: false,
+      zeroHardConflict: false,
+    };
+    render(
+      <WakeReport
+        run={unsafeRun}
+        projection={null}
+        snapshot={{ ...snapshot, projection: null, result: unsafeRun }}
+        commands={commands}
+      />,
+    );
+
+    const minimal = screen.getByRole("article", { name: "极简变更" });
+    expect(within(minimal).getByRole("alert")).toHaveTextContent(
+      "Proposal 不是 ready / current",
+    );
+    expect(
+      within(minimal).getByRole("button", { name: "已选择极简变更" }),
+    ).toBeDisabled();
+    const comfort = screen.getByRole("article", { name: "舒适优先" });
+    expect(within(comfort).getByRole("alert")).toHaveTextContent(
+      "Scenario 不可行或仍有硬冲突",
+    );
+    expect(
+      within(comfort).getByRole("button", { name: "选择舒适优先" }),
+    ).toBeDisabled();
+    expect(screen.getByRole("button", { name: "进入审核与版本" })).toBeDisabled();
+  });
+
+  it("marks a sibling proposal stale after the active plan head advances", async () => {
+    const acceptedStore = createLabStore();
+    await acceptedStore.ready;
+    await acceptedStore.commands.startDream({ skipPlayback: true });
+    await acceptedStore.commands.acceptPlan("proposal_minimal_change");
+    const accepted = acceptedStore.getSnapshot();
+
+    render(
+      <WakeReport
+        run={accepted.result}
+        projection={accepted.projection}
+        snapshot={{ ...accepted, guidedStep: 4 }}
+        commands={acceptedStore.commands}
+      />,
+    );
+
+    const comfort = screen.getByRole("article", { name: "舒适优先" });
+    expect(within(comfort).getByRole("alert")).toHaveTextContent(
+      "Proposal 基于旧的 Plan head",
+    );
+    expect(
+      within(comfort).getByRole("button", { name: "选择舒适优先" }),
+    ).toBeDisabled();
+    expect(screen.getByRole("button", { name: "进入审核与版本" })).toBeDisabled();
   });
 
   it("opens a real Proposal-to-source chain, closes on Escape, and returns focus", async () => {
-    render(
+    const rendered = render(
       <WakeReport
         run={result}
         projection={snapshot.projection}
@@ -215,15 +402,20 @@ describe("Wake Report", () => {
     );
 
     const trigger = screen.getByRole("button", {
-      name: "查看房型证据 · 舒适优先",
+      name: "查看为何需要换房的基线风险证据 · 舒适优先",
     });
     trigger.focus();
     fireEvent.click(trigger);
 
     const drawer = screen.getByRole("dialog", { name: "Evidence Chain" });
     expect(within(drawer).getByText(
-      "Proposal → Scenario → Claim → EvidenceAnchor → SourceRef",
+      "Proposal.evidenceRefs → Baseline Risk Claim → EvidenceAnchor → SourceRef",
     )).toBeVisible();
+    expect(
+      within(drawer).getByRole("heading", {
+        name: "基线风险证据，不是分支库存证明",
+      }),
+    ).toBeVisible();
     expect(within(drawer).getByText("proposal_comfort_first")).toBeVisible();
     expect(within(drawer).getByText("scenario_comfort_first")).toBeVisible();
     expect(
@@ -234,7 +426,26 @@ describe("Wake Report", () => {
       within(drawer).getByText("source_hotel_tokyo_bay_family_v1"),
     ).toBeVisible();
     expect(within(drawer).getByText("3", { selector: "code" })).toBeVisible();
+    expect(within(drawer).getByText(/3 代表 Plan V3 的旧房型容量/u)).toBeVisible();
+    expect(within(drawer).getByText(/分支容量 4 来自 Hypothetical Simulation/u)).toBeVisible();
     expect(within(drawer).getByText(/local:\/\/fixture\/tokyo-family/)).toBeVisible();
+
+    const close = within(drawer).getByRole("button", { name: "关闭" });
+    expect(close).toHaveFocus();
+    fireEvent.keyDown(document, { key: "Tab" });
+    const excerpt = within(drawer).getByLabelText("基线原始摘录");
+    expect(excerpt).toHaveFocus();
+    rendered.rerender(
+      <WakeReport
+        run={result}
+        projection={snapshot.projection}
+        snapshot={{ ...snapshot, route: "research" }}
+        commands={commands}
+      />,
+    );
+    expect(excerpt).toHaveFocus();
+    fireEvent.keyDown(document, { key: "Tab" });
+    expect(close).toHaveFocus();
 
     fireEvent.keyDown(document, { key: "Escape" });
     expect(screen.queryByRole("dialog", { name: "Evidence Chain" })).not.toBeInTheDocument();

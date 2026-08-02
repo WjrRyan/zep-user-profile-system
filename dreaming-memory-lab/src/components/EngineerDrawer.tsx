@@ -1,8 +1,9 @@
-import { useEffect, useRef, type RefObject } from "react";
+import { useRef, type RefObject } from "react";
 
 import type { ReviewProjection } from "../domain/review";
 import type { DreamRunResult } from "../domain/runDream";
 import type { DreamStage } from "../domain/types";
+import { useModalDialog } from "./useModalDialog";
 
 const stageLabels: Readonly<Record<DreamStage, string>> = {
   freeze: "Freeze",
@@ -45,23 +46,12 @@ export function EngineerDrawer({
   returnFocusRef,
 }: EngineerDrawerProps) {
   const closeRef = useRef<HTMLButtonElement>(null);
-  const wasOpenRef = useRef(false);
-
-  useEffect(() => {
-    if (!open) {
-      if (wasOpenRef.current) returnFocusRef?.current?.focus();
-      wasOpenRef.current = false;
-      return;
-    }
-
-    wasOpenRef.current = true;
-    closeRef.current?.focus();
-    const closeOnEscape = (event: KeyboardEvent) => {
-      if (event.key === "Escape") onClose();
-    };
-    document.addEventListener("keydown", closeOnEscape);
-    return () => document.removeEventListener("keydown", closeOnEscape);
-  }, [onClose, open, returnFocusRef]);
+  const dialogRef = useModalDialog({
+    open,
+    onClose,
+    initialFocusRef: closeRef,
+    returnFocusRef,
+  });
 
   if (!open) return null;
 
@@ -77,8 +67,10 @@ export function EngineerDrawer({
         onClick={onClose}
       />
       <aside
+        ref={dialogRef}
         className="drawer engineer-drawer"
         role="dialog"
+        tabIndex={-1}
         aria-modal="true"
         aria-labelledby="engineer-drawer-title"
       >
@@ -162,7 +154,11 @@ export function EngineerDrawer({
                 <h3 id="stage-results-title">Immutable StageResults</h3>
                 <span>{run.stages.length} stages · {warningCount} warnings</span>
               </div>
-              <ol className="trace-stages" aria-label="11 个不可变内核阶段">
+              <ol
+                className="trace-stages"
+                aria-label="11 个不可变内核阶段"
+                tabIndex={0}
+              >
                 {run.stages.map((stage, index) => (
                   <li key={stage.id} data-stage={stage.stage} data-status={stage.status}>
                     <span className="trace-stages__number">
