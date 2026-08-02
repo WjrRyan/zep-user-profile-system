@@ -41,8 +41,33 @@ afterEach(() => {
 });
 
 describe("Dream Run product and engineering views", () => {
-  it("shows four product stages backed by all eleven immutable kernel stages", () => {
+  it("shows four product stages and describes the engine stage being replayed", () => {
     const rendered = render(
+      <DreamRunView
+        run={null}
+        projection={null}
+        snapshot={{
+          ...snapshot,
+          result: null,
+          projection: null,
+          wakeReport: null,
+          phase: "dreaming",
+          guidedStep: 3,
+          playback: {
+            status: "playing",
+            macro: "reconcile",
+            engineStage: "consolidate",
+          },
+        }}
+        commands={commands}
+      />,
+    );
+
+    expect(screen.getByText("正在合并与去重 Claim")).toBeVisible();
+    expect(screen.getByText("consolidate", { exact: true })).toBeVisible();
+    expect(screen.queryByText("正在冻结快照")).not.toBeInTheDocument();
+
+    rendered.rerender(
       <DreamRunView
         run={result}
         projection={snapshot.projection}

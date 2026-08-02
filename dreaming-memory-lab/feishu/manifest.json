@@ -9,9 +9,10 @@
     "title": "Dreaming Memory Lab｜OTA 旅行 Agent 产品与技术设计",
     "path": "dreaming-memory-lab/feishu/design-document.xml",
     "format": "lark-flavored-markdown-with-xml-blocks",
-    "bytes": 27163,
-    "sha256": "e1476c9e2616b13b7066c7f0a4b406875dd037cb08e881f414f962cb1550acaf",
+    "bytes": 28714,
+    "sha256": "9a3d6d7ea02553b043ab6de99a93443ebe14eaf39160d224ad93635649ac5b97",
     "blankWhiteboardCount": 3,
+    "blankWhiteboardPurpose": "Reproducible creation source only; never overwrite published boards because whiteboard tokens are server-managed.",
     "remote": {
       "documentId": "MkWTdT5CUodefbxIdUicKOOjnvb",
       "url": "https://my.feishu.cn/docx/MkWTdT5CUodefbxIdUicKOOjnvb",
@@ -19,6 +20,9 @@
       "identity": "bot",
       "permissionGrant": "current_cli_user_full_access",
       "createdAt": "2026-08-02T11:06:45+08:00",
+      "finalizedAt": "2026-08-02T12:30:00+08:00",
+      "revisionIdAfterFinalization": 29,
+      "embeddedWhiteboardCount": 3,
       "readBack": "passed"
     },
     "validation": {
@@ -66,19 +70,32 @@
         "note": "The six warnings are 100% containment reports between stage-cell frames and their intended child cards; no card-to-card collision or clipping is visible."
       },
       "remote": {
-        "blockId": "doxcnbNTNn0gIq07Ap1MmZKmyXb",
-        "whiteboardToken": "Jgbrwo0yOhFxftbrikucvnyHn0c",
-        "idempotentToken": "ota-dreaming-flow-v1",
-        "dryRun": "passed_empty_target",
+        "blockId": "doxcnv4QJqkeRB4Rn0bB1AejY6e",
+        "whiteboardToken": "WfExwiPDzhn2ZfbbmSccKTZynI6",
+        "idempotentToken": "ota-dreaming-flow-final-v1",
+        "dryRun": "passed_empty_target_no_deletions",
         "upload": "passed",
         "queriedNodeCount": 88,
-        "rawPath": "dreaming-memory-lab/feishu/remote-verification/dreaming-flow.raw.json",
-        "previewPath": "dreaming-memory-lab/feishu/remote-verification/dreaming-flow.jpg",
+        "rawQuery": "passed_non_empty",
+        "imageQuery": "passed",
         "previewBytes": 459253,
         "previewSha256": "72099090b26f3027b0819eea3026b98bde1d74580d17852dd49dd92189bc9888",
         "pixelWidth": 2560,
         "pixelHeight": 2560,
-        "visualInspection": "passed"
+        "visualInspection": "passed",
+        "supersededDetached": {
+          "blockId": "doxcnbNTNn0gIq07Ap1MmZKmyXb",
+          "whiteboardToken": "Jgbrwo0yOhFxftbrikucvnyHn0c",
+          "idempotentToken": "ota-dreaming-flow-v1",
+          "status": "detached_from_document",
+          "detachedAtRevision": 21,
+          "resourceRetained": true,
+          "query": "passed_non_empty",
+          "queriedNodeCount": 88,
+          "deletionPerformed": false,
+          "rawPath": "dreaming-memory-lab/feishu/remote-verification/dreaming-flow.raw.json",
+          "previewPath": "dreaming-memory-lab/feishu/remote-verification/dreaming-flow.jpg"
+        }
       }
     },
     {
@@ -116,19 +133,32 @@
         "textOcclusion": 0
       },
       "remote": {
-        "blockId": "doxcnIarOhLH7tAaEyAkE6mZ6e8",
-        "whiteboardToken": "M8Xbw3EVmhJkHcbDegLc9kRonGc",
-        "idempotentToken": "ota-memory-provenance-v1",
-        "dryRun": "passed_empty_target",
+        "blockId": "doxcnEWChGBkql7DOrPxvSe3nyf",
+        "whiteboardToken": "MGn5wdThdh6AzqbKoYDcZOlVnRd",
+        "idempotentToken": "ota-memory-provenance-final-v1",
+        "dryRun": "passed_empty_target_no_deletions",
         "upload": "passed",
         "queriedNodeCount": 61,
-        "rawPath": "dreaming-memory-lab/feishu/remote-verification/memory-provenance.raw.json",
-        "previewPath": "dreaming-memory-lab/feishu/remote-verification/memory-provenance.jpg",
+        "rawQuery": "passed_non_empty",
+        "imageQuery": "passed",
         "previewBytes": 521705,
         "previewSha256": "ccadb3e67a901882fc1d78586d494bc3ae17c1c64f324876122ab2d022bace30",
         "pixelWidth": 2560,
         "pixelHeight": 2560,
-        "visualInspection": "passed"
+        "visualInspection": "passed",
+        "supersededDetached": {
+          "blockId": "doxcnIarOhLH7tAaEyAkE6mZ6e8",
+          "whiteboardToken": "M8Xbw3EVmhJkHcbDegLc9kRonGc",
+          "idempotentToken": "ota-memory-provenance-v1",
+          "status": "detached_from_document",
+          "detachedAtRevision": 21,
+          "resourceRetained": true,
+          "query": "passed_non_empty",
+          "queriedNodeCount": 61,
+          "deletionPerformed": false,
+          "rawPath": "dreaming-memory-lab/feishu/remote-verification/memory-provenance.raw.json",
+          "previewPath": "dreaming-memory-lab/feishu/remote-verification/memory-provenance.jpg"
+        }
       }
     },
     {
@@ -166,19 +196,32 @@
         "textOcclusion": 0
       },
       "remote": {
-        "blockId": "doxcnuKWBPPvnDJxkUAKIJieMlt",
-        "whiteboardToken": "D33awQEoKh8S9obEmhkcUIxCnpc",
-        "idempotentToken": "ota-offline-architecture-v1",
-        "dryRun": "passed_empty_target",
+        "blockId": "doxcnwZzfSjKxyUPl1aROEAqBYc",
+        "whiteboardToken": "EvBTwSmG9hvrSPbTj3pct00Gneb",
+        "idempotentToken": "ota-offline-architecture-final-v1",
+        "dryRun": "passed_empty_target_no_deletions",
         "upload": "passed",
         "queriedNodeCount": 60,
-        "rawPath": "dreaming-memory-lab/feishu/remote-verification/offline-architecture.raw.json",
-        "previewPath": "dreaming-memory-lab/feishu/remote-verification/offline-architecture.jpg",
-        "previewBytes": 584953,
-        "previewSha256": "8b76b4b6962d68cc57054af8049f3cee32b2516c9748dc241daebb191e66b330",
+        "rawQuery": "passed_non_empty",
+        "imageQuery": "passed",
+        "previewBytes": 584907,
+        "previewSha256": "693415bafa0ade645336983e5e5c9f811304128559227b1b5b969d5b1be9018e",
         "pixelWidth": 2560,
         "pixelHeight": 2560,
-        "visualInspection": "passed"
+        "visualInspection": "passed",
+        "supersededDetached": {
+          "blockId": "doxcnuKWBPPvnDJxkUAKIJieMlt",
+          "whiteboardToken": "D33awQEoKh8S9obEmhkcUIxCnpc",
+          "idempotentToken": "ota-offline-architecture-v1",
+          "status": "detached_from_document",
+          "detachedAtRevision": 21,
+          "resourceRetained": true,
+          "query": "passed_non_empty",
+          "queriedNodeCount": 60,
+          "deletionPerformed": false,
+          "rawPath": "dreaming-memory-lab/feishu/remote-verification/offline-architecture.raw.json",
+          "previewPath": "dreaming-memory-lab/feishu/remote-verification/offline-architecture.jpg"
+        }
       }
     }
   ],
@@ -195,15 +238,35 @@
     "remoteReadBack": "passed",
     "secretMaterialStored": false
   },
+  "qualityGate": {
+    "unitTests": "366_of_366_passed",
+    "e2e": "7_of_7_passed",
+    "build": "passed",
+    "externalNetworkRequests": 0,
+    "desktopScreenshots": {
+      "count": 6,
+      "pixelWidth": 1440,
+      "pixelHeight": 900
+    },
+    "mobileScreenshots": {
+      "count": 1,
+      "pixelWidth": 390,
+      "pixelHeight": 844
+    }
+  },
   "remotePublication": {
     "status": "verified",
     "publishedAt": "2026-08-02T11:06:45+08:00",
-    "verifiedAt": "2026-08-02T11:09:11+08:00",
+    "verifiedAt": "2026-08-02T12:30:00+08:00",
+    "revisionId": 29,
     "identity": "bot",
     "documentReadBack": "passed",
+    "embeddedWhiteboards": "3_of_3_current",
     "whiteboardRawQueries": "3_of_3_non_empty",
     "whiteboardImageQueries": "3_of_3_non_empty",
     "visualInspection": "3_of_3_passed",
+    "supersededDetachedWhiteboards": "3_of_3_retained_and_queryable_not_embedded",
+    "recoveryNote": "Legacy board resources remain intact and queryable after server-managed token loss during a localized document update; three replacement boards were embedded and repopulated from the versioned DSL. No legacy resource was deleted.",
     "secretsRecorded": false
   }
 }

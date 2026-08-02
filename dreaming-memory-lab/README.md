@@ -1,13 +1,13 @@
 # OTA Dreaming Memory Lab
 
-> **Status:** 可运行项目骨架与确定性领域内核已落地；界面、E2E 与截图是否达标，以本机执行 `npm run verify` 和 `artifacts/` 中的验证产物为准。<br>
+> **Status:** 完整 P0 Demo、确定性领域内核、审核/撤销流程、响应式界面与自动化验收均已落地。最近一次交付验证记录为 Vitest `366/366`、Playwright `7/7`；7 张规定截图已生成。<br>
 > **Audience:** AI 产品经理、Agent/记忆系统团队、前端与平台研发、评测与安全团队。<br>
 > **Source of truth:** [批准版设计规格](../docs/superpowers/specs/2026-08-01-ota-dreaming-memory-lab-design.md) · [实施计划](../docs/superpowers/plans/2026-08-01-ota-dreaming-memory-lab.md)<br>
 > **Scope:** 用一个上海到东京的固定 OTA 场景，演示“离线整合记忆—发现旧计划冲突—模拟安全分支—人工审核—版本撤销”的完整闭环。<br>
 > **Decisions:** 默认只运行本地确定性内核；可选 LLM 只能通过 `127.0.0.1` sidecar 提议受限候选，不能改写硬事实或直接提交。<br>
 > **Acceptance criteria:** 黄金输入稳定产生 `9 → 12 → 3 → 3 → 2 → 2`；接受只生成 V4 Draft；Undo 恢复 V3 Plan Content Signature 且 Audit Signature 继续变化。<br>
 > **Non-goals:** 实时库存、真实价格、自动预订、付款、改签、取消、外部通知与生产权限系统。<br>
-> **Evidence/links:** [PRD](docs/PRD.md) · [研究](docs/RESEARCH.md) · [架构](docs/ARCHITECTURE.md) · [评测](docs/EVALUATION.md)
+> **Evidence/links:** [飞书设计文档（含 3 块关键逻辑画板）](https://my.feishu.cn/docx/MkWTdT5CUodefbxIdUicKOOjnvb) · [PRD](docs/PRD.md) · [研究](docs/RESEARCH.md) · [架构](docs/ARCHITECTURE.md) · [评测](docs/EVALUATION.md)
 
 这是一个“可审计的 Dreaming”产品与工程 Demo，不是聊天摘要。系统冻结当前计划、事件、库存与时钟，重放证据，解决冲突，在无外部写权限的沙盒中模拟候选方案；只有用户明确审核后，才会生成新的本地计划草案。
 
@@ -26,7 +26,7 @@
 | 计划时段闭馆 | 1 | 0 | 0 |
 | 硬约束违反 | 3 | 0 | 0 |
 
-运行对象计数必须是：`9 Episodes → 12 Claims → 3 Conflicts → 3 Hypotheses → 2 Scenarios → 2 Proposals`。另有一条 `family-trip` Candidate Memory，未确认前只用于解释与个性化展示，不进入计划校验、打分或排序。
+运行对象计数必须是：`9 Episodes → 12 Claims → 3 Conflicts → 3 Hypotheses → 2 Scenarios → 2 Proposals`。另有一条 `family-trip` Candidate Memory；无论确认前后，它都只允许用于个性化与叙述，不进入硬约束、计划校验、打分或排序。当前 fixture 没有反证 anchor，界面不会虚构反证。
 
 ## 快速开始
 
@@ -62,14 +62,14 @@ npm run build
 npm run preview
 ```
 
-Playwright 配置使用本地预览地址 `http://127.0.0.1:4178`。命令退出码与测试报告才是验证结论；本文不把“存在测试文件”写成“测试已经通过”。
+Playwright 配置使用本地预览地址 `http://127.0.0.1:4178`。最近一次记录：Vitest `366/366`；定向 Guided Flow `3/3`；Playwright 全量 `7/7`（2 workers）。独立复审未发现 blocker 或 important 问题。每次修改后仍应以目标提交上的 `npm run verify` 退出码为准。
 
 ## 演示路径
 
 1. 加载东京黄金场景，先看 Plan V3 与 9 条 Episode。
 2. 启动 Dream Run；产品视角看 Recall / Reconcile / Imagine / Wake，工程视角看 11 个引擎阶段。
 3. 在 Wake Report 中查看 3 个冲突、2 个可行方案及独立 Candidate Memory。
-4. 打开 `Proposal → Scenario → Claim → EvidenceAnchor → SourceRef` 证据链。
+4. 打开 `Proposal.evidenceRefs → Baseline Risk Claim → EvidenceAnchor → SourceRef` 证据链；分支容量仍明确标记为 hypothetical simulation，不冒充库存事实。
 5. 接受“舒适优先”，只生成 `plan_version_tokyo_v4_draft`，不发生预订。
 6. Undo 后恢复 V3 的 Plan Content Signature，同时确认 Audit Signature 已前进。
 
@@ -79,7 +79,7 @@ Playwright 配置使用本地预览地址 `http://127.0.0.1:4178`。命令退出
 
 - **事实层：** 人数、预算、价格、容量、营业时间和有效期只允许确定性提取器写入。
 - **模拟层：** `sim_` 对象永远不能成为事实前提；只有 `feasible=true` 且硬冲突为 0 的 Scenario 才能形成 Proposal。
-- **记忆层：** Candidate Memory 默认隔离，确认、拒绝、稍后、删除与 Undo 都拥有独立审核记录。
+- **记忆层：** Candidate Memory 默认隔离；P0 界面提供独立确认与 Undo，拒绝、稍后和删除保留为协议扩展。确认也不会赋予 planning/ranking 权限。
 - **提交层：** Proposal 通过当前 plan head、冻结快照、必要前提、校验签名和幂等键的 CAS 检查后，才可原子追加本地草案。
 - **网络层：** 默认完全离线；可选 sidecar 只接受字面地址 `http://127.0.0.1:<port>`，项目不内置通用远程 LLM 端点。
 - **外部动作：** Dream Sandbox 没有预订、付款、改签、取消或通知权限。
@@ -92,15 +92,16 @@ dreaming-memory-lab/
 ├── src/domain/               # 类型、证据、冲突、模拟、Dream Run、审核与撤销
 ├── src/adapters/             # 确定性 Adapter 与受限 localhost sidecar 契约
 ├── src/app/                  # React 产品界面
-├── e2e/                      # Playwright 端到端与视觉验证（若当前分支已生成）
+├── tests/e2e/                # Playwright 端到端、无障碍与视觉验证
 ├── docs/                     # 产品、研究、架构、数据、安全、评测和演示文档
-├── artifacts/                # 仅由验证流程生成的报告与截图（若已运行）
-├── feishu/                   # 飞书文档/画板交付素材（若已生成）
+├── artifacts/screenshots/    # 7 张已生成的桌面/移动状态截图
+├── feishu/                   # 飞书文档、3 块画板源文件与远端回读证据
 └── package.json              # 本地运行与验证入口
 ```
 
 完整文档：
 
+- [飞书设计文档（在线交付）](https://my.feishu.cn/docx/MkWTdT5CUodefbxIdUicKOOjnvb)：内嵌“Dreaming 端到端泳道”“记忆分层与证据血缘”“离线架构、可选 Sidecar 与禁止写入边界”3 块画板；均已上传并完成非空回读。
 - [产品需求文档 PRD](docs/PRD.md)
 - [行业与学术调研](docs/RESEARCH.md)
 - [系统架构](docs/ARCHITECTURE.md)
@@ -113,17 +114,17 @@ dreaming-memory-lab/
 
 ## Screenshots
 
-下列文件名是视觉验收契约，不是现有截图链接。只有验证流程实际生成且人工审查后，才可作为“界面已验证”的证据。
+下列 7 张截图已由离线 Playwright 流程实际生成。桌面图均为 1440×900，移动图为 390×844。
 
-| 计划文件名 | 视口 | 必须表达的状态 |
+| 截图 | 视口 | 已表达的状态 |
 |---|---|---|
-| `artifacts/screenshots/awake-desktop.png` | 1440×900 | Plan V3、事件和合成数据警告 |
-| `artifacts/screenshots/running-desktop.png` | 1440×900 | 四宏阶段与真实内核耗时 |
-| `artifacts/screenshots/wake-desktop.png` | 1440×900 | 3 冲突、2 方案、Candidate Memory |
-| `artifacts/screenshots/accepted-desktop.png` | 1440×900 | V4 Draft、未预订 |
-| `artifacts/screenshots/undone-desktop.png` | 1440×900 | V3 内容恢复、Audit 前进 |
-| `artifacts/screenshots/failed-desktop.png` | 1440×900 | Adapter 失败且状态未丢失 |
-| `artifacts/screenshots/guided-mobile.png` | 390×844 | Guided Demo 移动布局 |
+| [Awake](artifacts/screenshots/awake-desktop.png) | 1440×900 | Plan V3、事件和合成数据警告 |
+| [Dream Running](artifacts/screenshots/running-desktop.png) | 1440×900 | Recall / Reconcile / Imagine / Wake 回放 |
+| [Wake Report](artifacts/screenshots/wake-desktop.png) | 1440×900 | V3 与两个 Hypothetical 分支的预算、步行和硬约束对比 |
+| [Accepted](artifacts/screenshots/accepted-desktop.png) | 1440×900 | V4 Draft、未预订、0 次外部写入；CAS 已提交并防重复 |
+| [Undone](artifacts/screenshots/undone-desktop.png) | 1440×900 | V3 内容恢复、Audit 前进、0 次外部操作 |
+| [Fail-closed](artifacts/screenshots/failed-desktop.png) | 1440×900 | Adapter 超时、提交阻断、可信投影保留 |
+| [Guided Mobile](artifacts/screenshots/guided-mobile.png) | 390×844 | 移动入口且无横向溢出 |
 
 ## 文档证据原则
 

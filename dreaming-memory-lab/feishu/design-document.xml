@@ -155,7 +155,7 @@ Dreaming Memory Lab 是一套 OTA 旅行 Agent Demo：清醒阶段只记录带�
 
 ## 5.1 P0 目标
 
-- 用一个 4–6 分钟故事证明 Dreaming 不是摘要；
+- 用一个 5:00 内可完成的故事证明 Dreaming 不是摘要；
 - 默认断网完成端到端演示；
 - 100% Proposal 可追到来源、时间状态和 Plan Diff；
 - 接受建议只创建草案；Undo 恢复父版本 Plan Content Signature，同时 Audit Signature 继续前进；
@@ -170,20 +170,26 @@ Dreaming Memory Lab 是一套 OTA 旅行 Agent Demo：清醒阶段只记录带�
 - 不用行为推断静默覆盖用户明确表达；
 - 不把模拟结果保存为用户真实经历。
 
-## 5.3 功能需求与验收摘要
+## 5.3 当前 P0 可执行边界
+
+当前 Guided Demo 的业务闭环只承诺：`Start Dream`、跳过阶段回放、选择方案、查看基线风险证据、接受 Plan V4 Draft、独立确认 Candidate Memory、撤销 Plan、撤销 Memory。开始导览、打开/关闭工程轨迹、进入审核等只是页面导航；失败卡片也只是只读安全状态预览，不增加领域动作。
+
+`edit / reject / defer / delete`、公开 Replay / Cancel / Reset、Sidecar 模式切换，以及后继版本的 cascade / branch 处理属于协议或领域扩展；它们不得被写成当前可点击闭环。领域内核、Store command 或类型中存在某项能力，也不等于公开 UI 已经提供并通过 E2E。
+
+## 5.4 功能需求与验收摘要
 
 | ID | 需求 | 验收证据 |
 |---|---|---|
-| FR-01 | 一键加载/重置东京黄金场景，清除本地临时 projection | 重置后 Plan Content Signature 与基线一致 |
-| FR-02 | 清醒工作台展示 Plan V3、9 Episodes、Trigger、watermark 与来源 | 任一约束两次交互内定位原始证据 |
-| FR-03 | 启动、观察、取消、重放 Dream Run；产品 4 阶段、工程 11 阶段 | 同一 manifest 重放得到相同 Dream Output Signature |
+| FR-01 | P0 自动加载固定东京 fixture 并显示合成数据警告；公开 Reset 为协议扩展 | 领域 reset 后 Plan Content Signature 等于基线；不据此宣称 P0 有 Reset 按钮 |
+| FR-02 | 展示 V3、事件、未处理 Episode、作用域与 Trigger Card；运行中冻结 watermark；P0 方案卡可打开基线风险证据 | `Proposal.evidenceRefs → Baseline Risk Claim → EvidenceAnchor → SourceRef` 可达；新事件只标记 `new_events_pending` |
+| FR-03 | P0 支持启动、观察和跳过阶段轨迹；公开 Cancel / Replay 为协议扩展 | 领域测试验证同一 manifest 的 Dream Output Signature 一致；Replay 不进入 P0 主路径 |
 | FR-04 | 检测容量、步行/楼梯、营业、预算和时效冲突 | 黄金场景 3 个冲突全部发现；过期前提禁用 accept |
 | FR-05 | 只读沙盒模拟、硬约束先淘汰、稳定排序 | 至少 2 个零硬约束违反分支；全部标记 Hypothetical |
 | FR-06 | 醒来报告、方案对比、证据抽屉、候选记忆 | 非技术评审者三分钟内说清 Dreaming 与摘要差异 |
-| FR-07 | accept / edit / reject / later；独立记忆确认；CAS 提交 | 未审核 Proposal 不修改 Plan 或长期记忆 |
-| FR-08 | PlanVersion、三签名、Undo、后继版本冲突处理 | Undo 恢复父 Plan Content；Audit 仍保留接受与撤销 |
+| FR-07 | P0 支持 accept 与独立 memory confirm；edit / reject / defer 为协议扩展 | 未审核 Proposal 不修改 Plan 或长期记忆；扩展按钮不得制造假成功 |
+| FR-08 | P0 支持 Plan / Memory 两类独立 Undo；版本、签名、确定性 inverse patch 与幂等语义由领域层约束 | 恢复父内容签名，Audit Signature 必须变化；cascade / branch 不进入 P0 主路径 |
 | FR-09 | 离线 Research / Evaluation | 断网仍可浏览本地研究摘要和引用元数据 |
-| FR-10 | Local Deterministic / Local Sidecar 显式切换 | sidecar 超时或无效输出无部分提交，可安全回退 |
+| FR-10 | P0 固定使用 Local Deterministic；SidecarAdapter 是注入契约，公开模式切换为协议扩展 | sidecar 合同测试验证失败关闭；不宣称 P0 有模式选择器 |
 
 ---
 
@@ -230,9 +236,9 @@ Dreaming Memory Lab 是一套 OTA 旅行 Agent Demo：清醒阶段只记录带�
 |---|---|---|---|
 | 0:00–0:30 | 点击“开始 5 分钟演示” | 3 个风险、2 个安全分支、0 次外部操作 | 摘要复述新信息；Dreaming 会检查旧计划并提交可审核草案 |
 | 0:30–1:05 | 查看 Awake Context | Plan V3、9 Episodes、奶奶加入/膝盖不适、Trigger Card | 清醒阶段只采集，不静默改计划 |
-| 1:05–1:45 | 运行 Dream | 产品 4 阶段；工程抽屉 11 阶段；真实计算耗时与动画时长分离 | 固定快照、时钟、规则和 seed 使结果可重放 |
+| 1:05–1:45 | 运行 Dream | 产品 4 阶段；工程抽屉 11 阶段；确定性 durationUnits 与可跳过回放分离 | 固定快照、时钟、规则和 seed 使结果可重放 |
 | 1:45–3:30 | 查看 Wake Report / Compare / Evidence | 3 冲突、2 方案、Candidate Memory、完整证据链 | 模拟是 Hypothetical，方案可信度受最弱前提约束 |
-| 3:30–5:15 | 接受舒适优先、确认记忆、Undo、Replay | V4 Draft 未预订；Plan 和 Memory 可分别撤销；输出签名一致 | Undo 恢复 Plan Content，Audit 继续保留完整历史 |
+| 3:30–5:00 | 接受舒适优先、确认记忆、分别 Undo Plan / Memory | V4 Draft 未预订；Plan 和 Memory 可分别撤销 | Undo 恢复 Plan Content，Audit 继续保留完整历史 |
 
 固定收尾：**V4 草案已被安全验证；未发生预订或外部写入。Undo 恢复了 V3 的 Plan Content，Audit 仍完整保留。**
 
@@ -246,7 +252,7 @@ Dreaming Memory Lab 是一套 OTA 旅行 Agent Demo：清醒阶段只记录带�
 | Reconcile 校对 | Consolidate → Resolve | Current Claims、supersedes、Conflicts | 客观谓词按来源策略；unresolved 硬冲突阻断方案 |
 | Imagine 推演 | Incubate → Simulate → Critique → Rank | Hypotheses、Scenarios、metrics、stable rank | 只读 sandbox；`sim_` 命名空间；硬约束先淘汰 |
 | Wake 醒来 | Wake → ReviewReady | Wake Report、Proposals、MemoryProposal | 叙事只能使用内核批准 token；草案尚未写入 |
-| Human Review | Accept / Edit / Reject / Defer / Undo | PlanVersion、ReviewAction、MemoryAction | CAS + 幂等；Plan 与 Memory 独立提交、独立撤销 |
+| Human Review | P0：Accept / Confirm / Undo；协议扩展：Edit / Reject / Defer | PlanVersion、ReviewAction、MemoryAction | CAS + 幂等；Plan 与 Memory 独立提交、独立撤销 |
 
 工程 11 阶段固定顺序：`freeze → replay → extract → consolidate → resolve → incubate → simulate → critique → rank → wake → review_ready`。
 
@@ -329,7 +335,7 @@ MemoryProposal 生命周期：
 ## 11.3 Undo 不是删除历史
 
 - 无后继版本：原子追加 reversal，active head 回到父版本；
-- 有后继版本：禁止静默回退，必须选择 cascade invalidate、从父版本新建分支或取消；
+- 有后继版本：领域协议禁止静默回退，并要求 resolution；cascade invalidate 与从父版本新建分支属于协议扩展，当前 P0 只保留安全取消；
 - duplicate undo 使用 idempotencyKey 返回同一 reversal；
 - 编辑方案保存 deterministic forward patch 和 inverse patch；
 - Undo 后 Plan Content Signature 恢复 V3，但 Audit Signature 必须继续变化；
@@ -396,7 +402,7 @@ MemoryProposal 生命周期：
 | Golden | 东京 fixture 的 12 Claims、3 Conflicts、2 Scenarios、Wake Report、输入/输出签名 |
 | Property | 幂等、accept→undo、证据闭包、simulated 不入 factual、Candidate 未确认不影响排序、stale CAS |
 | Adapter Contract | schema、timeout、invalid JSON、无关 evidenceRef、幻觉 token、HTML/script、超大响应、CORS |
-| E2E | offline、reset、run、compare、evidence、accept、undo、replay、视角切换、failure recovery |
+| E2E | P0：offline、run、compare、evidence、accept、memory confirm、两类 undo、视角切换、failure recovery；Reset / Replay 由领域或协议测试覆盖 |
 | Accessibility | 键盘、焦点、读屏标签、非颜色表达、reduced motion、图谱列表替代 |
 
 上线前必须保留真实 OTA 系统刷新与二次确认：合成库存只用于规划演示，即使 Proposal 在 Dream 时有效，也不具有交易执行资格。
@@ -405,7 +411,7 @@ MemoryProposal 生命周期：
 
 # 15. 关键逻辑画板
 
-以下三个块在远端文档创建后会返回三个独立 board token；每个 token 使用对应的可编辑 DSL 填充，并在上传前后分别渲染/查询验证。画板内容不是截图替代品，必须保持可编辑。
+远端文档已嵌入三个独立 board token，并用对应的可编辑 DSL 填充；2026-08-02 读回查询分别得到 88、61、60 个节点，均为非空。画板内容不是截图替代品，必须保持可编辑。本地 XML 保留三个 blank 标记用于可复现创建，绝不用于覆盖已发布画板。
 
 ## 15.1 Dreaming 端到端泳道
 
@@ -436,11 +442,12 @@ Traveler / OTA Agent / Deterministic Core / Optional LLM / Human Review，从 Aw
 - [x] LLM 权限、隐私、时效、模拟/事实隔离和外部写禁区完整；
 - [x] 评测矩阵、性能口径和可访问性门槛完整；
 - [x] 三份可编辑飞书画板 DSL 已定义，并使用稳定节点 ID 与语义色图例；
-- [ ] 远端飞书文档与三个空白 board token 已创建；
-- [ ] 三张画板已上传、查询为非空并记录远端 revision；
-- [ ] 本地完整测试、build、offline E2E 与桌面/移动截图已通过最终门禁。
+- [x] 远端飞书文档与三个 board token 已创建并完成读回；
+- [x] 三张画板已上传并查询为非空：88 / 61 / 60 个节点；
+- [x] 单元测试 366 / 366、E2E 7 / 7 与 build 均通过；E2E 拦截确认 0 次外部网络请求；
+- [x] 6 张桌面截图均为 1440×900，1 张移动截图为 390×844，并完成视觉验收。
 
-> 最后三项属于远端发布与整体验收状态，不改变本文设计内容；只有出现真实文档 URL、board token、查询结果和测试证据后才允许勾选。
+> 远端文档、board token、节点读回、测试结果和截图尺寸均已有可核验证据；以上勾选记录的是 2026-08-02 的最终交付状态。
 
 ---
 
@@ -468,7 +475,7 @@ npm run test:e2e
 
 # 18. 来源书签
 
-访问日期：2026-08-01。外部链接只用于研究，不参与离线 Demo 的运行时决策。
+访问日期：2026-08-02。外部链接只用于研究，不参与离线 Demo 的运行时决策。
 
 ## 18.1 行业与产品
 

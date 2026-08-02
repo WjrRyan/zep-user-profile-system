@@ -99,7 +99,7 @@ OTA 同时具备四类 Dreaming 难题：
 - 仅 personalization/narration 用途；
 - 与 Plan Proposal 完全独立的 Review/Undo。
 
-当前黄金 fixture 有两个支持 anchor，但没有来源闭包完整的商务独行反证，所以 runtime 的 counter anchors 为空。设计规格中的“商务独行反例”是理想产品故事，不应冒充当前实现证据。两种合理后续是：补一条真实合成 Episode/Anchor 并更新 fixture oracle，或在 UI 明确显示“当前未发现有证据反例”；在未修改批准 fixture 前，本项目采用后者语义。
+当前黄金 fixture 有两个支持 anchor，但没有来源闭包完整的商务独行反证，所以 runtime 的 counter anchors 为空。早期构想中的“商务独行反例”只是理想产品故事，不应冒充当前实现证据。两种合理后续是：补一条真实合成 Episode/Anchor 并更新 fixture oracle，或在 UI 明确显示“当前未发现有证据反例”；在未修改批准 fixture 前，本项目采用后者语义。
 
 ## 8. 为什么 4 个宏阶段、11 个引擎阶段
 

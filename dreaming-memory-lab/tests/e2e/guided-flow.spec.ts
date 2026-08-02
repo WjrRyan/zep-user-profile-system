@@ -10,6 +10,31 @@ if (existsSync(systemChrome)) {
 
 const screenshots = path.join(process.cwd(), "artifacts", "screenshots");
 
+async function captureStableViewport(
+  page: Page,
+  filename: string,
+  settleDelayMs = 500,
+): Promise<void> {
+  // Guided progress uses a 420 ms transition. Capture only after the visible
+  // state has settled so the screenshot agrees with the announced step.
+  if (settleDelayMs > 0) await page.waitForTimeout(settleDelayMs);
+  await page.screenshot({
+    path: path.join(screenshots, filename),
+    fullPage: false,
+    animations: "disabled",
+  });
+}
+
+async function readSignatures(page: Page): Promise<[string, string, string]> {
+  const signatures = await Promise.all([
+    page.getByTestId("plan-signature").textContent(),
+    page.getByTestId("dream-signature").textContent(),
+    page.getByTestId("audit-signature").textContent(),
+  ]);
+  expect(signatures.every((signature) => Boolean(signature))).toBe(true);
+  return signatures.map((signature) => signature ?? "") as [string, string, string];
+}
+
 async function isolateBrowserState(page: Page): Promise<string[]> {
   const attemptedExternalRequests: string[] = [];
 
@@ -84,21 +109,19 @@ test("completes the signed guided flow, semantic rehydrate, two undos, and fail-
   await page.getByRole("button", { name: "开始 5 分钟演示" }).click();
   await expect(page.getByRole("heading", { name: "Plan V3" })).toBeVisible();
   await expect(page.getByText("AWAKE · 尚未开始 Dream")).toBeVisible();
-  await page.screenshot({
-    path: path.join(screenshots, "awake-desktop.png"),
-    fullPage: false,
-  });
+  await captureStableViewport(page, "awake-desktop.png");
 
+  await page.clock.install();
   await page.getByRole("button", { name: "Start Dream" }).click();
   await expect(
     page.getByRole("heading", { name: "同一场梦，先看四个阶段" }),
   ).toBeVisible();
   await expect(page.locator('[data-phase="dreaming"]')).toBeVisible();
   await expect(page.getByText("回放中").first()).toBeVisible();
-  await page.screenshot({
-    path: path.join(screenshots, "running-desktop.png"),
-    fullPage: false,
-  });
+  await page.clock.runFor(440);
+  await expect(page.getByText("正在合并与去重 Claim")).toBeVisible();
+  await captureStableViewport(page, "running-desktop.png", 0);
+  await page.clock.resume();
 
   await page
     .getByRole("button", { name: "跳过回放并查看醒来报告" })
@@ -148,13 +171,11 @@ test("completes the signed guided flow, semantic rehydrate, two undos, and fail-
   await expect(evidenceDialog).toBeHidden();
   await expect(evidenceTrigger).toBeFocused();
 
-  await page.screenshot({
-    path: path.join(screenshots, "wake-desktop.png"),
-    fullPage: false,
-  });
+  await captureStableViewport(page, "wake-desktop.png");
 
   await page.getByRole("button", { name: "进入审核与版本" }).click();
   await expect(page.getByRole("heading", { name: "审核与版本" })).toBeVisible();
+  const signaturesAtReview = await readSignatures(page);
   await page.getByRole("button", { name: "接受为 V4 草案" }).click();
   await expect(
     page.getByRole("button", { name: "撤销 Plan V4 Draft" }),
@@ -169,12 +190,10 @@ test("completes the signed guided flow, semantic rehydrate, two undos, and fail-
   ).toBeVisible();
   await expect(page.getByText("2 events", { exact: true })).toBeVisible();
 
-  const signaturesBeforeReload = await Promise.all([
-    page.getByTestId("plan-signature").textContent(),
-    page.getByTestId("dream-signature").textContent(),
-    page.getByTestId("audit-signature").textContent(),
-  ]);
-  expect(signaturesBeforeReload.every((signature) => Boolean(signature))).toBe(true);
+  const signaturesBeforeReload = await readSignatures(page);
+  expect(signaturesBeforeReload[0]).not.toBe(signaturesAtReview[0]);
+  expect(signaturesBeforeReload[1]).toBe(signaturesAtReview[1]);
+  expect(signaturesBeforeReload[2]).not.toBe(signaturesAtReview[2]);
 
   await page.reload();
   await expect(page.getByRole("heading", { name: "审核与版本" })).toBeVisible();
@@ -194,10 +213,7 @@ test("completes the signed guided flow, semantic rehydrate, two undos, and fail-
   await expect(page.getByTestId("audit-signature")).toHaveText(
     signaturesBeforeReload[2] ?? "",
   );
-  await page.screenshot({
-    path: path.join(screenshots, "accepted-desktop.png"),
-    fullPage: false,
-  });
+  await captureStableViewport(page, "accepted-desktop.png");
 
   await page.getByRole("button", { name: "撤销 Plan V4 Draft" }).click();
   await expect(
@@ -210,10 +226,13 @@ test("completes the signed guided flow, semantic rehydrate, two undos, and fail-
   await expect(page.getByText(completedUndo, { exact: true })).toBeVisible();
   await expect(page.getByText("0 次外部操作", { exact: true })).toBeVisible();
   await expect(page.getByText("4 events", { exact: true })).toBeVisible();
-  await page.screenshot({
-    path: path.join(screenshots, "undone-desktop.png"),
-    fullPage: false,
-  });
+  const signaturesAfterUndo = await readSignatures(page);
+  expect(signaturesAfterUndo[0]).toBe(signaturesAtReview[0]);
+  expect(signaturesAfterUndo[1]).toBe(signaturesAtReview[1]);
+  expect(signaturesAfterUndo[1]).toBe(signaturesBeforeReload[1]);
+  expect(signaturesAfterUndo[2]).not.toBe(signaturesAtReview[2]);
+  expect(signaturesAfterUndo[2]).not.toBe(signaturesBeforeReload[2]);
+  await captureStableViewport(page, "undone-desktop.png");
 
   await page.getByRole("button", { name: "Adapter 超时" }).click();
   const failure = page.locator('[data-failure-code="adapter_timeout"]');
@@ -222,10 +241,9 @@ test("completes the signed guided flow, semantic rehydrate, two undos, and fail-
     failure.getByRole("heading", { name: "Adapter 没有在时限内返回" }),
   ).toBeVisible();
   await expect(failure.getByText("提交已阻断", { exact: true })).toBeVisible();
-  await page.screenshot({
-    path: path.join(screenshots, "failed-desktop.png"),
-    fullPage: false,
-  });
+  await failure.scrollIntoViewIfNeeded();
+  await expect(failure.getByText("安全恢复", { exact: true })).toBeVisible();
+  await captureStableViewport(page, "failed-desktop.png");
   await failure
     .getByRole("button", { name: "清除预览并保留可信投影" })
     .click();
@@ -277,10 +295,7 @@ test("renders the guided entry at 390 by 844 without horizontal overflow", async
     scrollWidth: document.documentElement.scrollWidth,
   }));
   expect(viewport.scrollWidth).toBe(viewport.clientWidth);
-  await page.screenshot({
-    path: path.join(screenshots, "guided-mobile.png"),
-    fullPage: false,
-  });
+  await captureStableViewport(page, "guided-mobile.png");
 
   expectNoExternalRequests(attemptedExternalRequests);
 });

@@ -53,7 +53,7 @@
 
 **屏幕证据**：4 个宏阶段；11 个 runtime stages；deterministic duration units；Local Deterministic；input/output signatures。
 
-### 1:45–3:20｜Step 4/5：Wake Report、方案比较与证据
+### 1:45–3:30｜Step 4/5：Wake Report、方案比较与证据
 
 **操作**：先扫 3 个冲突；点击“选择舒适优先”；点击该卡片的“查看为何需要换房的基线风险证据”，展示链路后点击“关闭”；最后指向 Candidate Memory，再点击“进入审核与版本”。
 
@@ -67,7 +67,7 @@
 
 **屏幕证据**：`9 → 12 → 3 → 3 → 2 → 2`；两个方案精确数字；基线风险 Evidence Drawer；Candidate `needs_confirmation`。`confidence=0.7` 是否已在目标构建显示，须以该构建的 UI/E2E 为准。
 
-### 3:20–4:45｜Step 5/5：Review、V4 Draft 与双重 Undo
+### 3:30–4:45｜Step 5/5：Review、V4 Draft 与双重 Undo
 
 **操作**：点击“接受为 V4 草案”；指向 Plan V4 Draft 与签名卡。然后点击“单独确认 Candidate Memory”；再点击“撤销 Plan V4 Draft”，最后点击“撤销已确认记忆”。
 

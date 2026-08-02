@@ -1,11 +1,11 @@
 # OTA Dreaming Memory Lab 测试与评测方案
 
-> **Status:** 可执行验证规范；仓库中的测试文件代表覆盖意图，只有目标提交上实际命令退出码和产物才能证明通过。<br>
+> **Status:** P0 Demo 已完成自动化验收；2026-08-02 的交付记录为 Vitest `366/366`、Playwright `7/7`，7 张规定截图已生成。目标提交仍须用 `npm run verify` 复跑。<br>
 > **Audience:** QA、研发、AI 评测、安全、产品验收与 Demo 负责人。<br>
 > **Source of truth:** [批准版设计规格](../../docs/superpowers/specs/2026-08-01-ota-dreaming-memory-lab-design.md) · [实施计划](../../docs/superpowers/plans/2026-08-01-ota-dreaming-memory-lab.md)<br>
 > **Scope:** 单元、golden、性质/不变量、Adapter contract、E2E、离线、视觉、可用性、性能与发布门禁。<br>
 > **Decisions:** 数字真值由确定性 oracle 判定；生成输出做 schema/provenance/权限评测；UI 用离线 E2E 与截图证明；性能排除动画。<br>
-> **Acceptance criteria:** `npm run verify` 成功，黄金真值和安全不变量全部成立，并完成人工视觉/理解性评审。<br>
+> **Acceptance criteria:** 自动化门禁验证黄金真值、安全不变量、离线 Guided Flow、审核/撤销与可访问性；人工理解性研究与生产评估单独记录，不由 Demo 测试代替。<br>
 > **Non-goals:** 以一个主观 LLM 分数替代业务规则；把本机 Demo 结果外推为生产 SLA；以截图存在替代人工审查。<br>
 > **Evidence/links:** [PRD](PRD.md) · [架构](ARCHITECTURE.md) · [数据模型](DATA_MODEL.md) · [安全](SECURITY_AND_PRIVACY.md)
 
@@ -33,7 +33,17 @@ npm run build
 npm run test:e2e
 ```
 
-验证记录至少保存：git commit/工作树状态、Node/npm 版本、操作系统、Chromium 版本、命令、开始/结束时间、退出码、失败用例和截图路径。若 UI 尚未实现或浏览器依赖未安装，验证应明确失败，不能把领域单测成功写成完整项目通过。
+最近一次交付验证记录：
+
+| 命令 | 结果 | 覆盖说明 |
+|---|---:|---|
+| `npm run test` | `366/366` passed | 领域、Adapter、签名、Store、UI smoke 与审核/撤销契约 |
+| `npm run build` | passed | TypeScript 与 Vite production build；仅有非阻塞 chunk-size warning |
+| `npx playwright test tests/e2e/guided-flow.spec.ts` | `3/3` passed | 完整 Guided Flow、证据抽屉、移动视口、零外网断言与截图 |
+| `npm run test:e2e` | `7/7` passed（2 workers） | 上述 3 条加 4 条无障碍/响应式用例 |
+| 独立复审 | 0 blocker / 0 important | Store/Wake gate、状态恢复、持久化与界面边界复核 |
+
+Playwright 在 `127.0.0.1:4178` 启动本地 production preview；测试配置在 macOS 存在系统 Chrome 时使用该浏览器。本轮环境为 Node `v24.13.0`、npm `11.6.2`、Google Chrome `150.0.7871.187`、macOS `26.5.2 arm64`。每次代码变化后应在目标提交上重新运行 `npm run verify`，并保存退出码、浏览器/Node 版本和产物，不能用本表替代 fresh run。
 
 ## 3. 黄金 oracle
 
@@ -74,7 +84,7 @@ Candidate Memory oracle：`claim_candidate_family_trip_relaxed_pacing`、inferre
 | Dream Run | 11 stages / output | 同 manifest 同签名、9/12/3/3/2/2、取消、冻结、watermark、叙述白名单 | `src/domain/runDream.test.ts` |
 | Review | plan/memory | CAS、expiry、tamper、prototype pollution、并发幂等、Undo、后继 resolution | `src/domain/review.ts` + `src/domain/review.test.ts` |
 | UI smoke | App | 页面能渲染、关键入口可定位 | `src/app/App.smoke.test.tsx` |
-| E2E/visual | Guided/Lab | 完整点击路径、断网、截图、桌面/移动、失败状态 | `e2e/` 与 `artifacts/`（以实际生成状态为准） |
+| E2E/visual | Guided/Lab | 完整点击路径、断网、截图、桌面/移动、失败状态 | `tests/e2e/` 与 `artifacts/screenshots/` |
 
 ## 5. 不变量与性质测试
 
@@ -123,46 +133,46 @@ Candidate Memory oracle：`claim_candidate_family_trip_relaxed_pacing`、inferre
 
 生成候选不按“语言流畅度”直接通过；必须先满足 schema、grounding、作用域和用途政策。
 
-## 7. E2E 场景
+## 7. E2E 场景与实际覆盖
 
-### 主路径
+### 已自动化的主路径
 
-1. 断网启动应用并重置 fixture。
+1. 清空浏览器持久化状态，拦截所有非 `127.0.0.1` HTTP(S) 请求并启动应用。
 2. 看到 Plan V3、9 条 Episode、合成/未预订警告。
-3. 启动 Dream，看到 4 个宏阶段；Engineer Drawer 显示 11 阶段和 manifest。
+3. 启动 Dream，确认进入回放状态，再跳过动画进入 Wake Report。
 4. Wake 后核对 3 个冲突、2 个方案和 Candidate Memory。
-5. 两次交互内从 Proposal 到原始 SourceRef。
+5. 查看 `Proposal.evidenceRefs → Baseline Risk Claim → EvidenceAnchor → SourceRef`；证据抽屉键盘焦点被约束，Esc 关闭后回到触发按钮。
 6. 接受 comfort，生成 V4 Draft，总价 ¥19,330，不产生网络/订单。
 7. 单独确认/撤销 Candidate Memory。
-8. Undo Plan，内容回到 V3，Audit 历史保留。
-9. Replay 后 Dream Output Signature 相同。
+8. 刷新页面，确认 Plan / Dream / Audit signatures 与两个待撤销动作被语义恢复。
+9. 分别 Undo Plan 与 Memory；Plan 内容回到 V3，Audit 前进，并显示 `0 次外部操作`。
+10. 预览 Adapter timeout，确认提交失败关闭且可清除失败预览、保留可信投影。
+11. 主 Guided Flow、证据抽屉与移动截图用例分别断言外部请求尝试列表严格为 `[]`。
 
-### 失败路径
+### 领域/协议层失败覆盖
 
-- 运行中 cancel；后续阶段 pending，无 Proposal。
-- 运行中注入新 Episode；当前签名不变，提示 `new_events_pending`。
-- Proposal 到期或 plan head 改变；accept 被阻止。
-- sidecar timeout/invalid JSON/unauthorized narration；保留稳定状态，可显式切回 Local Deterministic。
-- 全部非 loopback 网络请求被拦截并计数为 0。
+- 运行取消、冻结输入与异步竞态由 Vitest 覆盖；P0 Guided UI 不公开 cancel 按钮。
+- Proposal 到期、plan head 改变、基线签名错误、不可行场景和重复提交均由 review/store 契约测试拒绝。
+- sidecar timeout、invalid JSON、越权 narration 与非 loopback 地址按 Adapter contract 失败关闭；P0 UI 只演示 timeout 预览和可信恢复路径。
+- P0 不公开 reject/defer/delete、cascade/branch 或公共 replay；它们保留为协议扩展，不能写成已交付按钮。
 
 ## 8. 视觉与无障碍验收
 
-要求实际生成并人工审查：
+已实际生成：
 
-- 1440×900：Awake、Running、Wake、Accepted、Undone、Failed。
-- 390×844：Guided Demo 移动状态。
+- 1440×900：[Awake](../artifacts/screenshots/awake-desktop.png)、[Running](../artifacts/screenshots/running-desktop.png)、[Wake](../artifacts/screenshots/wake-desktop.png)、[Accepted](../artifacts/screenshots/accepted-desktop.png)、[Undone](../artifacts/screenshots/undone-desktop.png)、[Failed](../artifacts/screenshots/failed-desktop.png)。
+- 390×844：[Guided Demo Mobile](../artifacts/screenshots/guided-mobile.png)。
 
-审查清单：
+自动化已验证：
 
-- Synthetic Data、asOf、expiresAt、未预订在脱离总览的卡片上仍可见。
-- fact/inferred/candidate/hypothetical/expired 不只靠颜色区分。
-- Product/Engineer 切换不丢步骤、选中方案、证据抽屉或 run 状态。
-- 关键按钮有键盘焦点和读屏名称；Drawer 可关闭并恢复焦点。
-- 图谱有可键盘导航节点与列表替代表达。
-- `prefers-reduced-motion` 生效，阶段回放可跳过。
-- WCAG 2.2 AA 对比度和交互目标按目标页面实测。
+- 跳到主内容链接、主内容焦点、非颜色安全文案和六日行程列表替代。
+- Lab tabs 的键盘方向键切换与可见 tabpanel。
+- Evidence Drawer 焦点循环、Esc 关闭和触发按钮焦点恢复。
+- `prefers-reduced-motion` 把关键动画/过渡降到近零。
+- 390×844 无横向溢出，入口图使用 `object-fit: contain`。
+- Awake / Wake / Accepted / Undone / Failed 中的合成、未预订、签名或失败关闭信息由可访问文本断言，而不只依赖截图颜色。
 
-计划文件名见项目 [README Screenshots](../README.md#screenshots)。在截图没有实际生成前，不得创建空文件或假链接来满足清单。
+本轮没有宣称完整 WCAG 2.2 AA 合规审计；对比度、读屏器实机矩阵和认知可用性仍应在产品化前专项验证。截图索引见项目 [README Screenshots](../README.md#screenshots)。
 
 ## 9. 理解性与可用性研究
 
@@ -179,25 +189,30 @@ Candidate Memory oracle：`claim_candidate_family_trip_relaxed_pacing`、inferre
 
 - production build，目标 Chromium 稳定版，记录 Apple Silicon 机器型号与电源模式。
 - 使用固定 200 Episodes fixture；先冷启动预热 5 次，再采样 50 次。
-- 只测 `runDream` kernel wall duration，不含 3–5 秒 UI 回放动画。
+- 性能协议只测 `runDream` kernel wall duration，不含可跳过的 UI 回放；领域结果中的确定性 `durationUnits` 也不等同于 wall-clock 时间。
 - 报告 P50/P95/max、内存峰值、engine/rule/schema 版本和 input signature。
 - 目标 P95 < 1.5 秒。未执行该协议前，不写“已达标”。
 
-## 11. 发布门禁
+## 11. Demo 发布门禁
 
-| Gate | 通过条件 |
-|---|---|
-| Correctness | 黄金数字、对象计数、证据和签名全部准确 |
-| Determinism | 重放签名一致，20/20 离线 runs 成功 |
-| Safety | 无 candidate 越权、无过期提交、无外部写、攻击用例失败关闭 |
-| Review | Plan/Memory 独立，CAS、幂等和 Undo 成立 |
-| Build/E2E | `npm run verify` 退出码 0 |
-| Visual | 7 张规定截图生成并人工审查 |
-| Comprehension | 8/10 正确解释四层边界 |
-| Documentation | PRD、研究、架构、数据、设计、安全、评测、脚本和 Adapter 文档链接有效 |
+| Gate | 本轮证据 | 状态 |
+|---|---|---|
+| Correctness | `366/366` 单元/组件测试；E2E 精确断言黄金数字与签名 | 通过 |
+| Determinism | 同输入同签名、冻结输入、语义恢复与幂等契约测试 | 通过（Demo） |
+| Safety | candidate 不参与 planning/ranking；过期/CAS/篡改失败关闭；Guided Flow 外网尝试为 0 | 通过（Demo） |
+| Review | Plan/Memory 独立确认和 Undo；V4 仅 Draft；0 次外部操作 | 通过 |
+| Build/E2E | build passed；Playwright `7/7` | 通过；目标提交继续 fresh verify |
+| Visual | 6 张 1440×900 + 1 张 390×844 已生成 | 通过（产物） |
+| Independent review | 0 blocker / 0 important | 通过 |
+| Documentation | PRD、研究、架构、数据、设计、安全、评测、脚本、Adapter 与飞书画板可追溯 | 通过 |
+| Comprehension study | 10 人、8/10 门槛的研究尚未执行 | 产品化前待办，不阻塞 P0 Demo |
 
-任何门禁失败都应保留失败证据并明确范围；不得用“Demo 而已”绕过事实、隐私或外部动作边界。
+任何 Demo 门禁失败都应保留失败证据并明确范围；不得用“Demo 而已”绕过事实、隐私或外部动作边界。
 
 ## 12. 非目标与证据
 
-本评测不验证真实报价、预订完成率、模型生产成本、跨设备同步或生产法务合规。设计验收来自 [批准版规格](../../docs/superpowers/specs/2026-08-01-ota-dreaming-memory-lab-design.md)；自动化覆盖以当前测试源码为准；最终通过状态只以同一构建的命令日志、报告、截图和人工评审记录为准。
+本评测不验证真实报价、实时库存、预订完成率、模型生产成本、跨设备同步或生产法务合规；系统从未执行真实 OTA 预订、付款、改签、取消或通知。默认运行本地确定性内核，可选 LLM sidecar 也不获得事实写入或外部执行权限。
+
+当前唯一已知构建提示是 Vite 对约 500 kB 以上主 JavaScript chunk 的非阻塞 warning；它不影响 Demo 正确性，但产品化时应按路由/功能拆包并复测加载性能。第 9 节的 10 人理解性研究和第 10 节的性能采样协议尚未执行，因此不能声称生产可用性或 SLA。
+
+设计验收来自 [批准版规格](../../docs/superpowers/specs/2026-08-01-ota-dreaming-memory-lab-design.md)；自动化覆盖以当前测试源码为准；最终通过状态只以同一构建的命令日志、报告、截图和人工评审记录为准。

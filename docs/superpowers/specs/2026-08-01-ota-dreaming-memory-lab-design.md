@@ -86,7 +86,7 @@ Dreaming Memory Lab 是一套面向 OTA 旅行 Agent 的“离线记忆整理与
 
 ### 4.4 人工审核者
 
-- 确认、编辑、拒绝、稍后处理或撤销候选记忆和行程建议。
+- P0 Guided UI 可接受行程草案、单独确认 Candidate Memory，并分别 Undo；编辑、拒绝、稍后处理和删除保留为协议扩展，不显示假成功。
 - 当高风险冲突未解决时，阻止系统擅自猜测。
 
 ## 5. 产品目标、非目标与指标
@@ -201,7 +201,7 @@ Demo 评价指标：
 
 - 候选模式：“家庭或长辈同行时，用户更偏好低步行强度与行程留白”；
 - 支持证据：过去大阪旅行的“安排太满”反馈 + 本次“奶奶膝盖不适”明确约束；
-- 反例：商务独行时用户曾接受紧凑日程；
+- 反证：数据模型保留 `counterEvidenceAnchors`，但当前黄金 fixture 为 `[]`；没有闭合到 EvidenceAnchor 的反例时必须明确空缺，不能虚构“商务独行”记录；
 - 作用域：family-trip context；
 - 状态：needs_confirmation；
 - 处理：仅在用户确认后进入 Semantic Memory；未确认时不参与分支校验、评分或排序，只在独立“记忆变化”区域展示。
@@ -244,15 +244,15 @@ Demo 评价指标：
 3. 1:05–1:45，Dream Run
    - Product View 只显示四个宏阶段：回忆 Recall → 校对 Reconcile → 推演 Imagine → 醒来 Wake；
    - Engineer Drawer 展开 Freeze 至 Wake 的十一阶段；
-   - 内核立即计算并记录真实耗时，UI 用 3–5 秒可跳过的回放动画呈现阶段轨迹，禁止把动画时长冒充计算时长。
+   - 内核记录确定性的 `durationUnits`，UI 用每阶段 110 ms 的可跳过回放呈现阶段轨迹；两者都不是 wall-clock 性能指标。
 
 4. 1:45–3:30，Wake Report & Compare
    - 展示三个冲突、两个方案和独立 Candidate Memory；
    - 比较预算、步行、换乘、扰动程度和硬约束；
-   - 打开一条 Proposal → Scenario → Claim → SourceRef 证据链；
+   - 打开一条 `Proposal.evidenceRefs → Baseline Risk Claim → EvidenceAnchor → SourceRef` 证据链；它只证明 V3 基线风险，不把假设分支库存冒充事实；
    - Evidence 以抽屉呈现，不离开当前故事步骤。
 
-5. 3:30–5:15，Review & Versions
+5. 3:30–5:00，Review & Versions
    - 接受舒适分支，形成 V4 Draft，不产生预订；
    - 将 Candidate Memory 确认为仅适用于 family-trip 的 Semantic Memory；该动作与行程接受使用两个独立审核记录；
    - Undo 恢复 V3 的 Plan Content Signature；
@@ -293,7 +293,7 @@ Product View：
 - 方案对比；
 - “为什么适合这次旅行”；
 - 需要用户确认的记忆；
-- 接受、编辑、拒绝、稍后处理。
+- P0 公开接受、独立记忆确认与两类 Undo；编辑、拒绝、稍后处理以禁用态标记为协议扩展。
 
 Engineer View：
 
@@ -339,7 +339,7 @@ Engineer View：
 | 状态 | 视觉 | 必备文案 |
 |---|---|---|
 | Awake / idle | 暖纸色 | 当前 V3、尚未开始 Dream |
-| Dreaming / running | 夜色与阶段轨迹 | 真实计算耗时、回放动画可跳过 |
+| Dreaming / running | 夜色与阶段轨迹 | 确定性 durationUnits、回放动画可跳过 |
 | Wake / needs review | 明亮报告、金色确认 | 草案尚未写入 |
 | Accepted / V4 Draft | 青绿 | 已验证草案、未预订 |
 | Undone | 回到 V3、审计轨迹继续 | Plan 已恢复，Audit 已保留 |
@@ -359,13 +359,13 @@ Engineer View：
 
 ## 8. 功能需求与验收
 
-### FR-01 演示数据重置
+### FR-01 固定演示数据与协议 Reset
 
-- 一键加载固定东京黄金场景；
-- 重置清除本地审核状态和运行缓存；
-- 显示“合成数据，不代表实时价格或库存”。
+- 应用首次进入时自动加载固定东京黄金场景；
+- P0 Guided UI 不公开 Reset 按钮；领域 `resetDemo` 命令只用于测试与损坏状态恢复，在同一个 synthetic `demoSessionId` 下终止活动 run、递增 mutation epoch，并清除本地 projection、运行缓存与持久化状态；
+- 始终显示“合成数据，不代表实时价格或库存”。
 
-验收：重置后的 Plan Content Signature 与基线 fixture 一致。
+验收：首次加载与领域 Reset 后的 Plan Content Signature 均与基线 fixture 一致；不得把 Reset 写成 P0 可点击主路径。
 
 ### FR-02 清醒工作台
 
@@ -379,11 +379,11 @@ Engineer View：
 
 ### FR-03 Dream Run
 
-- 支持启动、观察、取消和重放；
+- 领域协议与单元测试覆盖启动、取消和确定性重放；P0 Guided UI 只公开启动与“跳过回放并查看醒来报告”，不公开 Cancel / Replay；
 - Product View 展示 Recall / Reconcile / Imagine / Wake 四个宏阶段，Engineer View 展示 Freeze 至 Wake 的十一阶段；
 - 展示固定时钟、种子、规则和 Adapter；
-- 每阶段输出对象计数与警告。
-- 内核计算和演示动画分离：记录真实耗时；动画默认 3–5 秒并支持 reduced motion 与跳过；
+- 每阶段输出对象计数、警告与确定性的 `durationUnits`。
+- `durationUnits` 与演示动画分离；P0 动画每阶段 110 ms，支持 reduced motion 与跳过，但不作为性能数据；
 
 验收：同一 manifest 重放产生一致 Dream Output Signature。
 
@@ -409,7 +409,7 @@ Engineer View：
 ### FR-06 醒来报告
 
 - 展示新发现、已更新/过期信息和待确认推断；
-- 展示一条带支持证据、反例、作用域和确认动作的 Candidate Memory；
+- 展示一条带支持证据、反证槽位、作用域和确认动作的 Candidate Memory；当前无反证 anchor 时明确显示空状态，不制造反例；
 - 用通俗语言解释变化；
 - 每个结论可打开 Evidence Drawer。
 
@@ -417,8 +417,8 @@ Engineer View：
 
 ### FR-07 审核与提交
 
-- 支持 accept、edit、reject、later；
-- 候选偏好必须单独确认；
+- P0 Guided UI 支持 accept；edit、reject、later 只作为禁用的协议扩展展示；
+- 候选偏好必须单独确认，且 P0 提供独立 Undo；
 - 接受前展示 diff、证据和时效警告；
 - 编辑后的 patch 重新进行确定性校验。
 - Proposal 携带 dreamRunId、basePlanVersionId、inputSnapshotSignature、requiredPremiseIds 和 validationSignature；
@@ -439,7 +439,7 @@ Engineer View：
 Undo 规则：
 
 - 无后继版本：追加 reversal，active head 回到父版本；
-- 已存在后继版本：禁止静默回退，提供 cascade invalidate、从父版本新建分支或取消；
+- 已存在后继版本：领域协议禁止静默回退并要求显式 resolution；cascade invalidate 与从父版本新建分支属于协议扩展，当前 P0 只保留安全取消；
 - duplicate undo 通过 idempotencyKey 返回同一结果；
 - edited patch 保存 deterministic inverse patch；
 - Plan 提交和 Memory 提交分别撤销，互不隐式捆绑；
@@ -923,7 +923,7 @@ accepted 可以进入 undone；editing 不是提交终态，edited patch 必须�
 - 删除偏好记忆与法定交易记录保留必须明确区分；
 - 删除、纠正和撤销应与创建同样容易。
 
-Demo Reset 创建新的 demoSessionId 并清除本地临时 projection；它不伪装成生产环境删除 append-only Audit Log。生产删除使用独立 tombstone、派生失效与法定保留策略。
+Demo Reset 保持固定的 synthetic `demoSessionId` 与 storage key，递增 mutation epoch、终止活动 run、移除本地持久化 projection，并重新发布基线快照；它不伪装成生产环境删除 append-only Audit Log。生产删除使用独立 tombstone、派生失效与法定保留策略。
 
 ## 17. 测试与评估
 
@@ -977,21 +977,11 @@ Demo Reset 创建新的 demoSessionId 并清除本地临时 projection；它不�
 
 ### 17.5 E2E
 
-- 断网启动；
-- 重置 fixture；
-- 运行 Dream；
-- 比较分支；
-- 查看证据；
-- 接受；
-- Undo；
-- 重放；
-- 切换 Product / Engineer View；
-- Adapter 失败降级。
-- 运行中 cancel；
-- 运行中到达新 Episode；
-- 过期 Proposal 禁止 accept；
-- MemoryProposal 确认、拒绝、删除与 undo；
-- 主动拦截全部网络请求，并断言除 localhost 外请求数为 0。
+- P0 Guided E2E：断网启动、运行 Dream、比较分支、查看证据、接受 V4 Draft、独立确认 Memory、两类 Undo、刷新后的语义恢复、Product / Engineer 视角、Adapter 失败关闭；
+- 签名 E2E：接受前记录基线，接受后与刷新后保持语义一致；Undo 后 Plan Content 恢复、Dream Output 不变、Audit 继续前进；
+- 可访问性与响应式 E2E：键盘导航、焦点圈闭与恢复、reduced motion、390×844 无横向溢出；
+- 主动拦截全部网络请求，并断言除 localhost 外请求数为 0；
+- Cancel / Replay、新 Episode watermark、过期 Proposal、reject / defer / delete、cascade / branch 等由领域或协议测试覆盖，不宣称为 P0 Guided UI 已交付动作。
 
 ### 17.6 视觉与可用性
 
@@ -1088,7 +1078,7 @@ Demo Reset 创建新的 demoSessionId 并清除本地临时 projection；它不�
    - Current Trip State；
    - Semantic / Candidate Memory；
    - Dream Sandbox；
-   - Proposal → Scenario → Claim → SourceRef。
+   - `Proposal.evidenceRefs → Baseline Risk Claim → EvidenceAnchor → SourceRef`；假设分支值与事实证据分仓。
 
 3. 离线架构与安全边界图
    - React UI；
@@ -1122,9 +1112,9 @@ Demo Reset 创建新的 demoSessionId 并清除本地临时 projection；它不�
 - 完整 Dreaming 故事可操作；
 - 三个冲突和两个方案符合黄金结果；
 - 证据、时间、作用域和模拟标识完整；
-- 未确认 Candidate Memory 不影响排序，确认/删除/Undo 闭环可演示；
+- 未确认 Candidate Memory 不影响排序；P0 可演示独立确认与 Undo，删除保留为协议扩展；
 - Proposal 通过 CAS 提交，过期前提和 stale snapshot 均能硬阻断；
-- accept、edit、reject、defer、undo 可用；
+- P0 Guided UI 的 accept 与两类 undo 可用；edit / reject / defer 保留为协议扩展；
 - Product / Engineer View 可切换；
 - tests、build、offline E2E 通过；
 - 桌面和移动截图通过视觉审查；

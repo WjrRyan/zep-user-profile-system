@@ -22,7 +22,7 @@ const stepMeta = [
   { title: "Awake Context", next: "Dream Run", minutes: "0:30–1:05" },
   { title: "Dream Run", next: "醒来报告", minutes: "1:05–1:45" },
   { title: "Wake & Compare", next: "审核与版本", minutes: "1:45–3:30" },
-  { title: "Review & Versions", next: "完成", minutes: "3:30–5:15" },
+  { title: "Review & Versions", next: "完成", minutes: "3:30–5:00" },
 ] as const;
 
 function FutureStep({

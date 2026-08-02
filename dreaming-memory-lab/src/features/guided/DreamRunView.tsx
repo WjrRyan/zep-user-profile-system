@@ -61,6 +61,20 @@ const statusCopy = {
   failed: "失败",
 } as const;
 
+const engineStageCopy: Readonly<Record<DreamStage, string>> = {
+  freeze: "冻结快照",
+  replay: "重放事件",
+  extract: "提取候选事实",
+  consolidate: "合并与去重 Claim",
+  resolve: "校对约束冲突",
+  incubate: "生成候选假设",
+  simulate: "模拟可行分支",
+  critique: "批判性校验分支",
+  rank: "确定性排序分支",
+  wake: "生成醒来报告",
+  review_ready: "准备人工审核",
+};
+
 export function DreamRunView({
   run,
   projection,
@@ -69,6 +83,7 @@ export function DreamRunView({
 }: DreamRunViewProps) {
   const [engineerOpen, setEngineerOpen] = useState(false);
   const engineerTriggerRef = useRef<HTMLButtonElement>(null);
+  const activeEngineStage = snapshot.playback.engineStage ?? "freeze";
 
   useEffect(() => {
     if (snapshot.perspective === "engineer") setEngineerOpen(true);
@@ -119,8 +134,8 @@ export function DreamRunView({
       <div className="dream-run-view__result" aria-live="polite">
         {run === null ? (
           <div>
-            <strong>正在冻结快照</strong>
-            <span>{snapshot.playback.engineStage ?? "freeze"}</span>
+            <strong>正在{engineStageCopy[activeEngineStage]}</strong>
+            <span>{activeEngineStage}</span>
           </div>
         ) : (
           <>

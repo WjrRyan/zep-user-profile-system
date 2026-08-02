@@ -146,6 +146,7 @@ describe("Review & Versions", () => {
     await waitFor(() => {
       expect(screen.getByRole("heading", { name: "V4 Draft" })).toBeVisible();
     });
+    expect(screen.getByText("COMMITTED · 防重复")).toBeVisible();
     expect(screen.getByText("已验证草案 · 未预订")).toBeVisible();
     expect(screen.getByTestId("plan-signature")).not.toHaveTextContent(
       baselinePlanSignature,

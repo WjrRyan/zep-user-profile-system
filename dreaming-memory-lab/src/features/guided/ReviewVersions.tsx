@@ -185,6 +185,14 @@ export function ReviewVersions({
     latestMemoryDecision?.action === "undo" &&
     memoryProposal?.status === "undone";
   const { checks, canAccept } = proposalGate(snapshot, selectedProposal);
+  const casGateLabel =
+    selectedProposal?.reviewStatus === "accepted"
+      ? "COMMITTED · 防重复"
+      : selectedProposal?.reviewStatus === "undone"
+        ? "UNDONE"
+        : canAccept
+          ? "READY"
+          : "BLOCKED";
   const activeProblem =
     snapshot.failurePreview ?? snapshot.error ?? snapshot.warning;
   const commitBlocked =
@@ -271,7 +279,7 @@ export function ReviewVersions({
                 <span>COMPARE-AND-SWAP</span>
                 <h2 id="cas-gate-title">CAS 提交门禁</h2>
               </div>
-              <strong>{canAccept ? "READY" : "BLOCKED"}</strong>
+              <strong>{casGateLabel}</strong>
             </header>
             <ul>
               <GateStatus

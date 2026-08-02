@@ -104,7 +104,7 @@ OTA 场景把这些问题放大：同行人、无障碍需求和预算会变化�
 
 | 观察 | 设计决定 | 验证方式 |
 |---|---|---|
-| 后台综合与前台对话解耦 | Dream Run 冻结 manifest，UI 动画与内核耗时分离 | 重放签名、并发新事件测试 |
+| 后台综合与前台对话解耦 | Dream Run 冻结 manifest，UI 回放与确定性 `durationUnits` 分离 | 重放签名、并发新事件测试 |
 | 输入记忆不应被推断直接污染 | Candidate Memory quarantine，计划和记忆分开审核 | 未确认候选不进入 claims/ranking |
 | 事实会变化且来源不同 | EvidenceAnchor + SourceRef + current/stale/expired + 双时间 | premise closure 与 expiry 测试 |
 | OTA 方案必须受硬约束 | 确定性 simulator/critic 掌握人数、预算、价格、容量、开放日 | 两个 Scenario 均为零硬冲突 |
