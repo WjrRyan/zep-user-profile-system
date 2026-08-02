@@ -76,14 +76,15 @@ export function ResearchPage({ dataset = researchDataset }: ResearchPageProps) {
   const entriesById = new Map(dataset.entries.map((entry) => [entry.id, entry]));
 
   return (
-    <main
+    <section
+      aria-labelledby="research-page-title"
       className="research-page"
       data-testid="research-page"
       data-research-offline={String(dataset.meta.runtimeFetch === false)}
     >
       <header className="research-page__masthead">
         <div className="research-page__title-block">
-          <h1>Research</h1>
+          <h1 id="research-page-title">Research</h1>
           <h2>Dreaming 不是一个协议</h2>
           <p>{dataset.meta.scope}</p>
         </div>
@@ -246,6 +247,6 @@ export function ResearchPage({ dataset = researchDataset }: ResearchPageProps) {
           ))}
         </ol>
       </section>
-    </main>
+    </section>
   );
 }

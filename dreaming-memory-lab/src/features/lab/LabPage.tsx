@@ -204,10 +204,14 @@ export function LabPage({
   }
 
   return (
-    <main className="lab-page" data-lab-tab={activeTab}>
+    <section
+      aria-labelledby="lab-page-title"
+      className="lab-page"
+      data-lab-tab={activeTab}
+    >
       <header className="lab-page__header">
         <div>
-          <h1>Lab</h1>
+          <h1 id="lab-page-title">Lab</h1>
           <p>同一场梦的工程透镜：只读检查运行、证据、版本和评估。</p>
         </div>
         <span>LOCAL · SYNTHETIC DATA</span>
@@ -253,6 +257,6 @@ export function LabPage({
           />
         )}
       </div>
-    </main>
+    </section>
   );
 }

@@ -46,6 +46,17 @@ describe("offline Research page", () => {
     expect(fetchSpy).not.toHaveBeenCalled();
   });
 
+  it("composes inside the AppShell landmark without nesting another main", () => {
+    const { container } = render(
+      <main id="main-content">
+        <ResearchPage />
+      </main>,
+    );
+
+    expect(container.querySelectorAll("main")).toHaveLength(1);
+    expect(container.querySelector(".research-page")?.tagName).toBe("SECTION");
+  });
+
   it("separates evidence kinds and exposes dated source links", () => {
     render(<ResearchPage />);
 
@@ -80,6 +91,17 @@ describe("Lab workbench", () => {
   beforeAll(async () => {
     run = await runDream(tokyoFixture, new DeterministicAdapter());
     projection = await createLabProjection(tokyoFixture, run);
+  });
+
+  it("composes inside the AppShell landmark without nesting another main", () => {
+    const { container } = render(
+      <main id="main-content">
+        <LabPage projection={null} run={null} />
+      </main>,
+    );
+
+    expect(container.querySelectorAll("main")).toHaveLength(1);
+    expect(container.querySelector(".lab-page")?.tagName).toBe("SECTION");
   });
 
   it("uses injected domain output across four keyboard-addressable tabs", () => {
