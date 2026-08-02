@@ -1,0 +1,457 @@
+{
+  "memory-provenance-root": {
+    "id": "memory-provenance-root",
+    "absX": 0,
+    "absY": 0,
+    "width": 1500,
+    "height": 1262
+  },
+  "memory-provenance-title": {
+    "id": "memory-provenance-title",
+    "absX": 32,
+    "absY": 32,
+    "width": 1436,
+    "height": 38
+  },
+  "memory-provenance-subtitle": {
+    "id": "memory-provenance-subtitle",
+    "absX": 32,
+    "absY": 97,
+    "width": 1436,
+    "height": 21
+  },
+  "memory-layer-section": {
+    "id": "memory-layer-section",
+    "absX": 32,
+    "absY": 146,
+    "width": 1436,
+    "height": 217
+  },
+  "memory-layer-section-title": {
+    "id": "memory-layer-section-title",
+    "absX": 52,
+    "absY": 166,
+    "width": 1396,
+    "height": 30
+  },
+  "memory-layer-row": {
+    "id": "memory-layer-row",
+    "absX": 52,
+    "absY": 211,
+    "width": 1396,
+    "height": 132
+  },
+  "layer-episode-ledger": {
+    "id": "layer-episode-ledger",
+    "absX": 52,
+    "absY": 211,
+    "width": 219,
+    "height": 132
+  },
+  "layer-episode-ledger-title": {
+    "id": "layer-episode-ledger-title",
+    "absX": 66,
+    "absY": 225,
+    "width": 192,
+    "height": 25
+  },
+  "layer-episode-ledger-body": {
+    "id": "layer-episode-ledger-body",
+    "absX": 66,
+    "absY": 254,
+    "width": 192,
+    "height": 38
+  },
+  "layer-current-trip": {
+    "id": "layer-current-trip",
+    "absX": 287,
+    "absY": 211,
+    "width": 220,
+    "height": 132
+  },
+  "layer-current-trip-title": {
+    "id": "layer-current-trip-title",
+    "absX": 301,
+    "absY": 225,
+    "width": 192,
+    "height": 25
+  },
+  "layer-current-trip-body": {
+    "id": "layer-current-trip-body",
+    "absX": 301,
+    "absY": 254,
+    "width": 192,
+    "height": 38
+  },
+  "layer-semantic-memory": {
+    "id": "layer-semantic-memory",
+    "absX": 523,
+    "absY": 211,
+    "width": 219,
+    "height": 132
+  },
+  "layer-semantic-memory-title": {
+    "id": "layer-semantic-memory-title",
+    "absX": 537,
+    "absY": 225,
+    "width": 192,
+    "height": 25
+  },
+  "layer-semantic-memory-body": {
+    "id": "layer-semantic-memory-body",
+    "absX": 537,
+    "absY": 254,
+    "width": 192,
+    "height": 76
+  },
+  "layer-candidate-memory": {
+    "id": "layer-candidate-memory",
+    "absX": 758,
+    "absY": 211,
+    "width": 219,
+    "height": 132
+  },
+  "layer-candidate-memory-title": {
+    "id": "layer-candidate-memory-title",
+    "absX": 772,
+    "absY": 225,
+    "width": 192,
+    "height": 25
+  },
+  "layer-candidate-memory-body": {
+    "id": "layer-candidate-memory-body",
+    "absX": 772,
+    "absY": 254,
+    "width": 192,
+    "height": 38
+  },
+  "layer-dream-sandbox": {
+    "id": "layer-dream-sandbox",
+    "absX": 993,
+    "absY": 211,
+    "width": 220,
+    "height": 132
+  },
+  "layer-dream-sandbox-title": {
+    "id": "layer-dream-sandbox-title",
+    "absX": 1007,
+    "absY": 225,
+    "width": 192,
+    "height": 25
+  },
+  "layer-dream-sandbox-body": {
+    "id": "layer-dream-sandbox-body",
+    "absX": 1007,
+    "absY": 254,
+    "width": 192,
+    "height": 38
+  },
+  "layer-audit-log": {
+    "id": "layer-audit-log",
+    "absX": 1229,
+    "absY": 211,
+    "width": 219,
+    "height": 132
+  },
+  "layer-audit-log-title": {
+    "id": "layer-audit-log-title",
+    "absX": 1243,
+    "absY": 225,
+    "width": 192,
+    "height": 25
+  },
+  "layer-audit-log-body": {
+    "id": "layer-audit-log-body",
+    "absX": 1243,
+    "absY": 254,
+    "width": 192,
+    "height": 38
+  },
+  "provenance-chain-section": {
+    "id": "provenance-chain-section",
+    "absX": 32,
+    "absY": 391,
+    "width": 1436,
+    "height": 279
+  },
+  "provenance-chain-title": {
+    "id": "provenance-chain-title",
+    "absX": 52,
+    "absY": 411,
+    "width": 1396,
+    "height": 30
+  },
+  "provenance-chain-row": {
+    "id": "provenance-chain-row",
+    "absX": 52,
+    "absY": 460,
+    "width": 1396,
+    "height": 126
+  },
+  "provenance-proposal": {
+    "id": "provenance-proposal",
+    "absX": 52,
+    "absY": 460,
+    "width": 166,
+    "height": 126
+  },
+  "provenance-scenario": {
+    "id": "provenance-scenario",
+    "absX": 257,
+    "absY": 460,
+    "width": 166,
+    "height": 126
+  },
+  "provenance-hypothesis-conflict": {
+    "id": "provenance-hypothesis-conflict",
+    "absX": 462,
+    "absY": 460,
+    "width": 166,
+    "height": 126
+  },
+  "provenance-claim": {
+    "id": "provenance-claim",
+    "absX": 667,
+    "absY": 460,
+    "width": 166,
+    "height": 126
+  },
+  "provenance-evidence-anchor": {
+    "id": "provenance-evidence-anchor",
+    "absX": 872,
+    "absY": 460,
+    "width": 166,
+    "height": 126
+  },
+  "provenance-source-ref": {
+    "id": "provenance-source-ref",
+    "absX": 1077,
+    "absY": 460,
+    "width": 166,
+    "height": 126
+  },
+  "provenance-origin": {
+    "id": "provenance-origin",
+    "absX": 1282,
+    "absY": 460,
+    "width": 166,
+    "height": 126
+  },
+  "provenance-rule": {
+    "id": "provenance-rule",
+    "absX": 52,
+    "absY": 605,
+    "width": 1396,
+    "height": 45
+  },
+  "candidate-quarantine-section": {
+    "id": "candidate-quarantine-section",
+    "absX": 32,
+    "absY": 698,
+    "width": 1436,
+    "height": 427
+  },
+  "candidate-quarantine-title": {
+    "id": "candidate-quarantine-title",
+    "absX": 52,
+    "absY": 718,
+    "width": 1396,
+    "height": 30
+  },
+  "candidate-quarantine-row": {
+    "id": "candidate-quarantine-row",
+    "absX": 52,
+    "absY": 767,
+    "width": 1396,
+    "height": 274
+  },
+  "candidate-memory-proposal": {
+    "id": "candidate-memory-proposal",
+    "absX": 52,
+    "absY": 767,
+    "width": 560,
+    "height": 274
+  },
+  "candidate-memory-proposal-title": {
+    "id": "candidate-memory-proposal-title",
+    "absX": 68,
+    "absY": 783,
+    "width": 528,
+    "height": 48
+  },
+  "candidate-memory-proposal-body": {
+    "id": "candidate-memory-proposal-body",
+    "absX": 68,
+    "absY": 837,
+    "width": 528,
+    "height": 95
+  },
+  "candidate-review-gate": {
+    "id": "candidate-review-gate",
+    "absX": 676,
+    "absY": 767,
+    "width": 180,
+    "height": 275
+  },
+  "candidate-outcome-stack": {
+    "id": "candidate-outcome-stack",
+    "absX": 920,
+    "absY": 767,
+    "width": 528,
+    "height": 274
+  },
+  "semantic-confirmed": {
+    "id": "semantic-confirmed",
+    "absX": 920,
+    "absY": 767,
+    "width": 528,
+    "height": 138
+  },
+  "semantic-confirmed-title": {
+    "id": "semantic-confirmed-title",
+    "absX": 936,
+    "absY": 783,
+    "width": 496,
+    "height": 25
+  },
+  "semantic-confirmed-body": {
+    "id": "semantic-confirmed-body",
+    "absX": 936,
+    "absY": 814,
+    "width": 496,
+    "height": 76
+  },
+  "candidate-no-promotion": {
+    "id": "candidate-no-promotion",
+    "absX": 920,
+    "absY": 921,
+    "width": 528,
+    "height": 120
+  },
+  "candidate-no-promotion-title": {
+    "id": "candidate-no-promotion-title",
+    "absX": 936,
+    "absY": 937,
+    "width": 496,
+    "height": 24
+  },
+  "candidate-no-promotion-body": {
+    "id": "candidate-no-promotion-body",
+    "absX": 936,
+    "absY": 968,
+    "width": 496,
+    "height": 57
+  },
+  "candidate-quarantine-rule": {
+    "id": "candidate-quarantine-rule",
+    "absX": 52,
+    "absY": 1061,
+    "width": 1396,
+    "height": 45
+  },
+  "memory-provenance-legend": {
+    "id": "memory-provenance-legend",
+    "absX": 32,
+    "absY": 1153,
+    "width": 1436,
+    "height": 77
+  },
+  "memory-legend-source": {
+    "id": "memory-legend-source",
+    "absX": 48,
+    "absY": 1169,
+    "width": 268,
+    "height": 45
+  },
+  "memory-legend-simulated": {
+    "id": "memory-legend-simulated",
+    "absX": 332,
+    "absY": 1169,
+    "width": 268,
+    "height": 45
+  },
+  "memory-legend-candidate": {
+    "id": "memory-legend-candidate",
+    "absX": 616,
+    "absY": 1169,
+    "width": 268,
+    "height": 45
+  },
+  "memory-legend-confirmed": {
+    "id": "memory-legend-confirmed",
+    "absX": 900,
+    "absY": 1169,
+    "width": 268,
+    "height": 45
+  },
+  "memory-legend-risk": {
+    "id": "memory-legend-risk",
+    "absX": 1184,
+    "absY": 1169,
+    "width": 268,
+    "height": 45
+  },
+  "provenance-proposal-to-scenario": {
+    "id": "provenance-proposal-to-scenario",
+    "absX": 0,
+    "absY": 0,
+    "width": 0,
+    "height": 0
+  },
+  "provenance-scenario-to-hypothesis-conflict": {
+    "id": "provenance-scenario-to-hypothesis-conflict",
+    "absX": 0,
+    "absY": 0,
+    "width": 0,
+    "height": 0
+  },
+  "provenance-hypothesis-conflict-to-claim": {
+    "id": "provenance-hypothesis-conflict-to-claim",
+    "absX": 0,
+    "absY": 0,
+    "width": 0,
+    "height": 0
+  },
+  "provenance-claim-to-evidence-anchor": {
+    "id": "provenance-claim-to-evidence-anchor",
+    "absX": 0,
+    "absY": 0,
+    "width": 0,
+    "height": 0
+  },
+  "provenance-evidence-anchor-to-source-ref": {
+    "id": "provenance-evidence-anchor-to-source-ref",
+    "absX": 0,
+    "absY": 0,
+    "width": 0,
+    "height": 0
+  },
+  "provenance-source-ref-to-origin": {
+    "id": "provenance-source-ref-to-origin",
+    "absX": 0,
+    "absY": 0,
+    "width": 0,
+    "height": 0
+  },
+  "candidate-to-review-gate": {
+    "id": "candidate-to-review-gate",
+    "absX": 0,
+    "absY": 0,
+    "width": 0,
+    "height": 0
+  },
+  "candidate-confirmed-to-semantic": {
+    "id": "candidate-confirmed-to-semantic",
+    "absX": 0,
+    "absY": 0,
+    "width": 0,
+    "height": 0
+  },
+  "candidate-not-confirmed": {
+    "id": "candidate-not-confirmed",
+    "absX": 0,
+    "absY": 0,
+    "width": 0,
+    "height": 0
+  }
+}

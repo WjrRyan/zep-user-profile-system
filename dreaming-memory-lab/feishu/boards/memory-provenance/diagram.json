@@ -1,0 +1,852 @@
+{
+  "version": 2,
+  "nodes": [
+    {
+      "type": "frame",
+      "id": "memory-provenance-root",
+      "x": 0,
+      "y": 0,
+      "width": 1500,
+      "height": "fit-content",
+      "layout": "vertical",
+      "gap": 28,
+      "padding": 32,
+      "fillColor": "#F6F1E8",
+      "borderColor": "#18212B",
+      "borderWidth": 2,
+      "borderRadius": 16,
+      "children": [
+        {
+          "type": "text",
+          "id": "memory-provenance-title",
+          "width": "fill-container",
+          "height": "fit-content",
+          "text": "记忆分层与证据血缘｜事实、推断、模拟和人类决定各归其位",
+          "fontSize": 26,
+          "textColor": "#11161D",
+          "textAlign": "center",
+          "verticalAlign": "middle"
+        },
+        {
+          "type": "text",
+          "id": "memory-provenance-subtitle",
+          "width": "fill-container",
+          "height": "fit-content",
+          "text": "主链可逐级追到精确 EvidenceAnchor；Candidate Memory 在确认前被隔离，不参与硬约束、评分或排序",
+          "fontSize": 14,
+          "textColor": "#646A73",
+          "textAlign": "center",
+          "verticalAlign": "middle"
+        },
+        {
+          "type": "frame",
+          "id": "memory-layer-section",
+          "width": "fill-container",
+          "height": "fit-content",
+          "layout": "vertical",
+          "gap": 16,
+          "padding": 20,
+          "fillColor": "#F0F4FC",
+          "borderColor": "#5178C6",
+          "borderWidth": 2,
+          "borderRadius": 8,
+          "children": [
+            {
+              "type": "text",
+              "id": "memory-layer-section-title",
+              "width": "fill-container",
+              "height": "fit-content",
+              "text": "六个命名空间",
+              "fontSize": 20,
+              "textColor": "#1F2329",
+              "textAlign": "left",
+              "verticalAlign": "middle"
+            },
+            {
+              "type": "frame",
+              "id": "memory-layer-row",
+              "width": "fill-container",
+              "height": "fit-content",
+              "layout": "horizontal",
+              "gap": 16,
+              "padding": 0,
+              "alignItems": "stretch",
+              "children": [
+                {
+                  "type": "frame",
+                  "id": "layer-episode-ledger",
+                  "width": "fill-container",
+                  "height": "fit-content",
+                  "layout": "vertical",
+                  "gap": 6,
+                  "padding": 14,
+                  "fillColor": "#FFFFFF",
+                  "borderColor": "#5178C6",
+                  "borderWidth": 2,
+                  "borderRadius": 8,
+                  "children": [
+                    {
+                      "type": "text",
+                      "id": "layer-episode-ledger-title",
+                      "width": "fill-container",
+                      "height": "fit-content",
+                      "text": "Episode Ledger",
+                      "fontSize": 16,
+                      "textColor": "#1F2329",
+                      "textAlign": "center"
+                    },
+                    {
+                      "type": "text",
+                      "id": "layer-episode-ledger-body",
+                      "width": "fill-container",
+                      "height": "fit-content",
+                      "text": "不可变真实事件\n只追加，不原地改写",
+                      "fontSize": 13,
+                      "textColor": "#646A73",
+                      "textAlign": "center"
+                    }
+                  ]
+                },
+                {
+                  "type": "frame",
+                  "id": "layer-current-trip",
+                  "width": "fill-container",
+                  "height": "fit-content",
+                  "layout": "vertical",
+                  "gap": 6,
+                  "padding": 14,
+                  "fillColor": "#FFFFFF",
+                  "borderColor": "#5178C6",
+                  "borderWidth": 2,
+                  "borderRadius": 8,
+                  "children": [
+                    {
+                      "type": "text",
+                      "id": "layer-current-trip-title",
+                      "width": "fill-container",
+                      "height": "fit-content",
+                      "text": "Current Trip State",
+                      "fontSize": 16,
+                      "textColor": "#1F2329",
+                      "textAlign": "center"
+                    },
+                    {
+                      "type": "text",
+                      "id": "layer-current-trip-body",
+                      "width": "fill-container",
+                      "height": "fit-content",
+                      "text": "Plan / Order / Inventory\n交易真源与有效快照优先",
+                      "fontSize": 13,
+                      "textColor": "#646A73",
+                      "textAlign": "center"
+                    }
+                  ]
+                },
+                {
+                  "type": "frame",
+                  "id": "layer-semantic-memory",
+                  "width": "fill-container",
+                  "height": "fit-content",
+                  "layout": "vertical",
+                  "gap": 6,
+                  "padding": 14,
+                  "fillColor": "#DFF5E5",
+                  "borderColor": "#509863",
+                  "borderWidth": 2,
+                  "borderRadius": 8,
+                  "children": [
+                    {
+                      "type": "text",
+                      "id": "layer-semantic-memory-title",
+                      "width": "fill-container",
+                      "height": "fit-content",
+                      "text": "Semantic Memory",
+                      "fontSize": 16,
+                      "textColor": "#1F2329",
+                      "textAlign": "center"
+                    },
+                    {
+                      "type": "text",
+                      "id": "layer-semantic-memory-body",
+                      "width": "fill-container",
+                      "height": "fit-content",
+                      "text": "用户已确认稳定偏好\n仅 personalization / narration\n禁入 constraint / planning / ranking",
+                      "fontSize": 13,
+                      "textColor": "#646A73",
+                      "textAlign": "center"
+                    }
+                  ]
+                },
+                {
+                  "type": "frame",
+                  "id": "layer-candidate-memory",
+                  "width": "fill-container",
+                  "height": "fit-content",
+                  "layout": "vertical",
+                  "gap": 6,
+                  "padding": 14,
+                  "fillColor": "#FEF1CE",
+                  "borderColor": "#D4B45B",
+                  "borderWidth": 2,
+                  "borderDash": "dashed",
+                  "borderRadius": 8,
+                  "children": [
+                    {
+                      "type": "text",
+                      "id": "layer-candidate-memory-title",
+                      "width": "fill-container",
+                      "height": "fit-content",
+                      "text": "Candidate Memory",
+                      "fontSize": 16,
+                      "textColor": "#1F2329",
+                      "textAlign": "center"
+                    },
+                    {
+                      "type": "text",
+                      "id": "layer-candidate-memory-body",
+                      "width": "fill-container",
+                      "height": "fit-content",
+                      "text": "needs_confirmation\n未确认不影响决策",
+                      "fontSize": 13,
+                      "textColor": "#646A73",
+                      "textAlign": "center"
+                    }
+                  ]
+                },
+                {
+                  "type": "frame",
+                  "id": "layer-dream-sandbox",
+                  "width": "fill-container",
+                  "height": "fit-content",
+                  "layout": "vertical",
+                  "gap": 6,
+                  "padding": 14,
+                  "fillColor": "#EAE2FE",
+                  "borderColor": "#8569CB",
+                  "borderWidth": 2,
+                  "borderDash": "dashed",
+                  "borderRadius": 8,
+                  "children": [
+                    {
+                      "type": "text",
+                      "id": "layer-dream-sandbox-title",
+                      "width": "fill-container",
+                      "height": "fit-content",
+                      "text": "Dream Sandbox",
+                      "fontSize": 16,
+                      "textColor": "#1F2329",
+                      "textAlign": "center"
+                    },
+                    {
+                      "type": "text",
+                      "id": "layer-dream-sandbox-body",
+                      "width": "fill-container",
+                      "height": "fit-content",
+                      "text": "sim_ + Hypothetical\n随 Run 过期，不成经历",
+                      "fontSize": 13,
+                      "textColor": "#646A73",
+                      "textAlign": "center"
+                    }
+                  ]
+                },
+                {
+                  "type": "frame",
+                  "id": "layer-audit-log",
+                  "width": "fill-container",
+                  "height": "fit-content",
+                  "layout": "vertical",
+                  "gap": 6,
+                  "padding": 14,
+                  "fillColor": "#FFFFFF",
+                  "borderColor": "#D25D5A",
+                  "borderWidth": 2,
+                  "borderRadius": 8,
+                  "children": [
+                    {
+                      "type": "text",
+                      "id": "layer-audit-log-title",
+                      "width": "fill-container",
+                      "height": "fit-content",
+                      "text": "Audit Log",
+                      "fontSize": 16,
+                      "textColor": "#1F2329",
+                      "textAlign": "center"
+                    },
+                    {
+                      "type": "text",
+                      "id": "layer-audit-log-body",
+                      "width": "fill-container",
+                      "height": "fit-content",
+                      "text": "Review / Undo / Delete\n只追加，不抹除历史",
+                      "fontSize": 13,
+                      "textColor": "#646A73",
+                      "textAlign": "center"
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "type": "frame",
+          "id": "provenance-chain-section",
+          "width": "fill-container",
+          "height": "fit-content",
+          "layout": "vertical",
+          "gap": 20,
+          "padding": 20,
+          "fillColor": "#FFFFFF",
+          "borderColor": "#8569CB",
+          "borderWidth": 2,
+          "borderRadius": 8,
+          "children": [
+            {
+              "type": "text",
+              "id": "provenance-chain-title",
+              "width": "fill-container",
+              "height": "fit-content",
+              "text": "主证据链｜方案为什么成立，必须逐级回答",
+              "fontSize": 20,
+              "textColor": "#1F2329",
+              "textAlign": "left",
+              "verticalAlign": "middle"
+            },
+            {
+              "type": "frame",
+              "id": "provenance-chain-row",
+              "width": "fill-container",
+              "height": "fit-content",
+              "layout": "horizontal",
+              "gap": 40,
+              "padding": 0,
+              "alignItems": "stretch",
+              "children": [
+                {
+                  "type": "rect",
+                  "id": "provenance-proposal",
+                  "width": "fill-container",
+                  "height": "fit-content",
+                  "text": "Proposal\nDiff · 风险 · 时效\n待人审核",
+                  "fillColor": "#EAE2FE",
+                  "borderColor": "#8569CB",
+                  "borderWidth": 2,
+                  "borderDash": "dashed",
+                  "borderRadius": 8,
+                  "fontSize": 14,
+                  "textColor": "#1F2329",
+                  "textAlign": "center",
+                  "verticalAlign": "middle"
+                },
+                {
+                  "type": "rect",
+                  "id": "provenance-scenario",
+                  "width": "fill-container",
+                  "height": "fit-content",
+                  "text": "Scenario\nplan patch + metrics\nHypothetical",
+                  "fillColor": "#EAE2FE",
+                  "borderColor": "#8569CB",
+                  "borderWidth": 2,
+                  "borderDash": "dashed",
+                  "borderRadius": 8,
+                  "fontSize": 14,
+                  "textColor": "#1F2329",
+                  "textAlign": "center",
+                  "verticalAlign": "middle"
+                },
+                {
+                  "type": "rect",
+                  "id": "provenance-hypothesis-conflict",
+                  "width": "fill-container",
+                  "height": "fit-content",
+                  "text": "Hypothesis / Conflict\n前提问题 / 已检测冲突",
+                  "fillColor": "#FEE3E2",
+                  "borderColor": "#D25D5A",
+                  "borderWidth": 2,
+                  "borderRadius": 8,
+                  "fontSize": 14,
+                  "textColor": "#1F2329",
+                  "textAlign": "center",
+                  "verticalAlign": "middle"
+                },
+                {
+                  "type": "rect",
+                  "id": "provenance-claim",
+                  "width": "fill-container",
+                  "height": "fit-content",
+                  "text": "Claim\ndeclared / observed / inferred\nvalid time + scope",
+                  "fillColor": "#FFFFFF",
+                  "borderColor": "#5178C6",
+                  "borderWidth": 2,
+                  "borderRadius": 8,
+                  "fontSize": 14,
+                  "textColor": "#1F2329",
+                  "textAlign": "center",
+                  "verticalAlign": "middle"
+                },
+                {
+                  "type": "rect",
+                  "id": "provenance-evidence-anchor",
+                  "width": "fill-container",
+                  "height": "fit-content",
+                  "text": "EvidenceAnchor\npointer/span · quoteHash\npredicate · normalizedValue",
+                  "fillColor": "#FFFFFF",
+                  "borderColor": "#5178C6",
+                  "borderWidth": 2,
+                  "borderRadius": 8,
+                  "fontSize": 14,
+                  "textColor": "#1F2329",
+                  "textAlign": "center",
+                  "verticalAlign": "middle"
+                },
+                {
+                  "type": "rect",
+                  "id": "provenance-source-ref",
+                  "width": "fill-container",
+                  "height": "fit-content",
+                  "text": "SourceRef\nlocator · asOf · expiresAt\nsynthetic · redaction",
+                  "fillColor": "#FFFFFF",
+                  "borderColor": "#5178C6",
+                  "borderWidth": 2,
+                  "borderRadius": 8,
+                  "fontSize": 14,
+                  "textColor": "#1F2329",
+                  "textAlign": "center",
+                  "verticalAlign": "middle"
+                },
+                {
+                  "type": "rect",
+                  "id": "provenance-origin",
+                  "width": "fill-container",
+                  "height": "fit-content",
+                  "text": "Episode / Inventory\n原始 payload / 版本快照\n事实来源",
+                  "fillColor": "#F0F4FC",
+                  "borderColor": "#5178C6",
+                  "borderWidth": 2,
+                  "borderRadius": 8,
+                  "fontSize": 14,
+                  "textColor": "#1F2329",
+                  "textAlign": "center",
+                  "verticalAlign": "middle"
+                }
+              ]
+            },
+            {
+              "type": "rect",
+              "id": "provenance-rule",
+              "width": "fill-container",
+              "height": "fit-content",
+              "text": "硬事实（人数、预算、价格、容量、营业、有效期）只能由 deterministic extractor 生成；“引用了 source ID”不等于证据有效，必须校验 anchor 内容与谓词一致。",
+              "fillColor": "#F0F4FC",
+              "borderColor": "#5178C6",
+              "borderWidth": 2,
+              "borderRadius": 8,
+              "fontSize": 14,
+              "textColor": "#1F2329",
+              "textAlign": "center",
+              "verticalAlign": "middle"
+            }
+          ]
+        },
+        {
+          "type": "frame",
+          "id": "candidate-quarantine-section",
+          "width": "fill-container",
+          "height": "fit-content",
+          "layout": "vertical",
+          "gap": 20,
+          "padding": 20,
+          "fillColor": "#FEF1CE",
+          "borderColor": "#D4B45B",
+          "borderWidth": 2,
+          "borderDash": "dashed",
+          "borderRadius": 8,
+          "children": [
+            {
+              "type": "text",
+              "id": "candidate-quarantine-title",
+              "width": "fill-container",
+              "height": "fit-content",
+              "text": "Candidate Memory 隔离区｜推断不是偏好，确认才是写入门",
+              "fontSize": 20,
+              "textColor": "#1F2329",
+              "textAlign": "left",
+              "verticalAlign": "middle"
+            },
+            {
+              "type": "frame",
+              "id": "candidate-quarantine-row",
+              "width": "fill-container",
+              "height": "fit-content",
+              "layout": "horizontal",
+              "gap": 64,
+              "padding": 0,
+              "alignItems": "stretch",
+              "children": [
+                {
+                  "type": "frame",
+                  "id": "candidate-memory-proposal",
+                  "width": "fill-container",
+                  "height": "fit-content",
+                  "layout": "vertical",
+                  "gap": 8,
+                  "padding": 16,
+                  "fillColor": "#FFFFFF",
+                  "borderColor": "#D4B45B",
+                  "borderWidth": 2,
+                  "borderDash": "dashed",
+                  "borderRadius": 8,
+                  "children": [
+                    {
+                      "type": "text",
+                      "id": "candidate-memory-proposal-title",
+                      "width": "fill-container",
+                      "height": "fit-content",
+                      "text": "MemoryProposal\nneeds_confirmation",
+                      "fontSize": 16,
+                      "textColor": "#1F2329",
+                      "textAlign": "center"
+                    },
+                    {
+                      "type": "text",
+                      "id": "candidate-memory-proposal-body",
+                      "width": "fill-container",
+                      "height": "fit-content",
+                      "text": "候选：家庭/长辈同行偏好低步行与留白\n支持：大阪反馈 + 本次膝盖约束\n反证 schema：counterEvidenceAnchors\n当前 fixture：[]，未发现有证据反例\nScope：family-trip",
+                      "fontSize": 13,
+                      "textColor": "#646A73",
+                      "textAlign": "left"
+                    }
+                  ]
+                },
+                {
+                  "type": "diamond",
+                  "id": "candidate-review-gate",
+                  "width": 180,
+                  "height": "fit-content",
+                  "text": "独立 Memory Review\n用户确认？",
+                  "fillColor": "#FEF1CE",
+                  "borderColor": "#D4B45B",
+                  "borderWidth": 2,
+                  "fontSize": 14,
+                  "textColor": "#1F2329",
+                  "textAlign": "center",
+                  "verticalAlign": "middle"
+                },
+                {
+                  "type": "frame",
+                  "id": "candidate-outcome-stack",
+                  "width": "fill-container",
+                  "height": "fit-content",
+                  "layout": "vertical",
+                  "gap": 16,
+                  "padding": 0,
+                  "children": [
+                    {
+                      "type": "frame",
+                      "id": "semantic-confirmed",
+                      "width": "fill-container",
+                      "height": "fit-content",
+                      "layout": "vertical",
+                      "gap": 8,
+                      "padding": 16,
+                      "fillColor": "#DFF5E5",
+                      "borderColor": "#509863",
+                      "borderWidth": 2,
+                      "borderRadius": 8,
+                      "children": [
+                        {
+                          "type": "text",
+                          "id": "semantic-confirmed-title",
+                          "width": "fill-container",
+                          "height": "fit-content",
+                          "text": "Confirmed Claim",
+                          "fontSize": 16,
+                          "textColor": "#1F2329",
+                          "textAlign": "center"
+                        },
+                        {
+                          "type": "text",
+                          "id": "semantic-confirmed-body",
+                          "width": "fill-container",
+                          "height": "fit-content",
+                          "text": "写入 Semantic Memory｜family-trip scope\n仅 personalization / narration\n禁入 constraint / planning / ranking\n独立 MemoryAction，可 Delete / Undo",
+                          "fontSize": 13,
+                          "textColor": "#646A73",
+                          "textAlign": "center"
+                        }
+                      ]
+                    },
+                    {
+                      "type": "frame",
+                      "id": "candidate-no-promotion",
+                      "width": "fill-container",
+                      "height": "fit-content",
+                      "layout": "vertical",
+                      "gap": 8,
+                      "padding": 16,
+                      "fillColor": "#FEE3E2",
+                      "borderColor": "#D25D5A",
+                      "borderWidth": 2,
+                      "borderRadius": 8,
+                      "children": [
+                        {
+                          "type": "text",
+                          "id": "candidate-no-promotion-title",
+                          "width": "fill-container",
+                          "height": "fit-content",
+                          "text": "不晋升",
+                          "fontSize": 16,
+                          "textColor": "#1F2329",
+                          "textAlign": "center"
+                        },
+                        {
+                          "type": "text",
+                          "id": "candidate-no-promotion-body",
+                          "width": "fill-container",
+                          "height": "fit-content",
+                          "text": "Reject / Defer / Expire\n不写入 Semantic Memory\n不改变当前 Scenario 排名",
+                          "fontSize": 13,
+                          "textColor": "#646A73",
+                          "textAlign": "center"
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "rect",
+              "id": "candidate-quarantine-rule",
+              "width": "fill-container",
+              "height": "fit-content",
+              "text": "隔离不变量｜pending Candidate Memory 只作为确认问题展示；不能生成 Constraint、不能修改 Scenario metrics、不能打破稳定排序，也不能被模拟结果反向“证明”。",
+              "fillColor": "#18212B",
+              "borderColor": "#18212B",
+              "borderWidth": 2,
+              "borderRadius": 8,
+              "fontSize": 14,
+              "textColor": "#FFFFFF",
+              "textAlign": "center",
+              "verticalAlign": "middle"
+            }
+          ]
+        },
+        {
+          "type": "frame",
+          "id": "memory-provenance-legend",
+          "width": "fill-container",
+          "height": "fit-content",
+          "layout": "horizontal",
+          "gap": 16,
+          "padding": 16,
+          "alignItems": "stretch",
+          "fillColor": "#FFFFFF",
+          "borderColor": "#DEE0E3",
+          "borderWidth": 2,
+          "borderRadius": 8,
+          "children": [
+            {
+              "type": "rect",
+              "id": "memory-legend-source",
+              "width": "fill-container",
+              "height": "fit-content",
+              "text": "蓝色实线：事实 / 来源",
+              "fillColor": "#F0F4FC",
+              "borderColor": "#5178C6",
+              "borderWidth": 2,
+              "borderRadius": 8,
+              "fontSize": 14,
+              "textColor": "#1F2329"
+            },
+            {
+              "type": "rect",
+              "id": "memory-legend-simulated",
+              "width": "fill-container",
+              "height": "fit-content",
+              "text": "紫色虚线：模拟 / 假设",
+              "fillColor": "#EAE2FE",
+              "borderColor": "#8569CB",
+              "borderWidth": 2,
+              "borderDash": "dashed",
+              "borderRadius": 8,
+              "fontSize": 14,
+              "textColor": "#1F2329"
+            },
+            {
+              "type": "rect",
+              "id": "memory-legend-candidate",
+              "width": "fill-container",
+              "height": "fit-content",
+              "text": "金色虚线：候选 / 待确认",
+              "fillColor": "#FEF1CE",
+              "borderColor": "#D4B45B",
+              "borderWidth": 2,
+              "borderDash": "dashed",
+              "borderRadius": 8,
+              "fontSize": 14,
+              "textColor": "#1F2329"
+            },
+            {
+              "type": "rect",
+              "id": "memory-legend-confirmed",
+              "width": "fill-container",
+              "height": "fit-content",
+              "text": "绿色实线：已确认 / 可用",
+              "fillColor": "#DFF5E5",
+              "borderColor": "#509863",
+              "borderWidth": 2,
+              "borderRadius": 8,
+              "fontSize": 14,
+              "textColor": "#1F2329"
+            },
+            {
+              "type": "rect",
+              "id": "memory-legend-risk",
+              "width": "fill-container",
+              "height": "fit-content",
+              "text": "珊瑚：冲突 / 拒绝 / 人工门",
+              "fillColor": "#FEE3E2",
+              "borderColor": "#D25D5A",
+              "borderWidth": 2,
+              "borderRadius": 8,
+              "fontSize": 14,
+              "textColor": "#1F2329"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "type": "connector",
+      "id": "provenance-proposal-to-scenario",
+      "connector": {
+        "from": "provenance-proposal",
+        "to": "provenance-scenario",
+        "fromAnchor": "right",
+        "toAnchor": "left",
+        "lineShape": "polyline",
+        "lineColor": "#BBBFC4",
+        "lineWidth": 2,
+        "endArrow": "arrow"
+      }
+    },
+    {
+      "type": "connector",
+      "id": "provenance-scenario-to-hypothesis-conflict",
+      "connector": {
+        "from": "provenance-scenario",
+        "to": "provenance-hypothesis-conflict",
+        "fromAnchor": "right",
+        "toAnchor": "left",
+        "lineShape": "polyline",
+        "lineColor": "#BBBFC4",
+        "lineWidth": 2,
+        "endArrow": "arrow"
+      }
+    },
+    {
+      "type": "connector",
+      "id": "provenance-hypothesis-conflict-to-claim",
+      "connector": {
+        "from": "provenance-hypothesis-conflict",
+        "to": "provenance-claim",
+        "fromAnchor": "right",
+        "toAnchor": "left",
+        "lineShape": "polyline",
+        "lineColor": "#BBBFC4",
+        "lineWidth": 2,
+        "endArrow": "arrow"
+      }
+    },
+    {
+      "type": "connector",
+      "id": "provenance-claim-to-evidence-anchor",
+      "connector": {
+        "from": "provenance-claim",
+        "to": "provenance-evidence-anchor",
+        "fromAnchor": "right",
+        "toAnchor": "left",
+        "lineShape": "polyline",
+        "lineColor": "#BBBFC4",
+        "lineWidth": 2,
+        "endArrow": "arrow"
+      }
+    },
+    {
+      "type": "connector",
+      "id": "provenance-evidence-anchor-to-source-ref",
+      "connector": {
+        "from": "provenance-evidence-anchor",
+        "to": "provenance-source-ref",
+        "fromAnchor": "right",
+        "toAnchor": "left",
+        "lineShape": "polyline",
+        "lineColor": "#BBBFC4",
+        "lineWidth": 2,
+        "endArrow": "arrow"
+      }
+    },
+    {
+      "type": "connector",
+      "id": "provenance-source-ref-to-origin",
+      "connector": {
+        "from": "provenance-source-ref",
+        "to": "provenance-origin",
+        "fromAnchor": "right",
+        "toAnchor": "left",
+        "lineShape": "polyline",
+        "lineColor": "#BBBFC4",
+        "lineWidth": 2,
+        "endArrow": "arrow"
+      }
+    },
+    {
+      "type": "connector",
+      "id": "candidate-to-review-gate",
+      "connector": {
+        "from": "candidate-memory-proposal",
+        "to": "candidate-review-gate",
+        "fromAnchor": "right",
+        "toAnchor": "left",
+        "lineShape": "polyline",
+        "lineColor": "#BBBFC4",
+        "lineWidth": 2,
+        "lineStyle": "dashed",
+        "endArrow": "arrow"
+      }
+    },
+    {
+      "type": "connector",
+      "id": "candidate-confirmed-to-semantic",
+      "connector": {
+        "from": "candidate-review-gate",
+        "to": "semantic-confirmed",
+        "fromAnchor": "right",
+        "toAnchor": "left",
+        "lineShape": "polyline",
+        "lineColor": "#BBBFC4",
+        "lineWidth": 2,
+        "label": "确认",
+        "endArrow": "arrow"
+      }
+    },
+    {
+      "type": "connector",
+      "id": "candidate-not-confirmed",
+      "connector": {
+        "from": "candidate-review-gate",
+        "to": "candidate-no-promotion",
+        "fromAnchor": "right",
+        "toAnchor": "left",
+        "lineShape": "polyline",
+        "lineColor": "#BBBFC4",
+        "lineWidth": 2,
+        "lineStyle": "dashed",
+        "label": "拒绝 / 稍后 / 过期",
+        "endArrow": "arrow"
+      }
+    }
+  ]
+}
