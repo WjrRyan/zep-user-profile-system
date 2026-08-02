@@ -102,6 +102,11 @@ async function resignDreamResult(input: DreamRunResult): Promise<DreamRunResult>
     memoryProposals: result.memoryProposals,
     wakeReport: result.wakeReport,
     narration: result.narration,
+    watermark: {
+      inputWatermark: result.inputWatermark,
+      latestWatermark: result.latestWatermark,
+      newEventsPending: result.newEventsPending,
+    },
   });
   const validationSignatures = result.proposals.map(
     (proposal) => proposal.validationSignature,
@@ -703,5 +708,167 @@ describe("candidate memory review", () => {
       /accessor|snapshot/iu,
     );
     expect(reads).toBe(0);
+  });
+
+  it("binds the latest watermark and pending-event bit into the signed dream envelope", async () => {
+    const tampered = clone(result);
+    tampered.newEventsPending = true;
+    tampered.run.newEventsPending = true;
+
+    await expect(createLabProjection(tokyoFixture, tampered)).rejects.toThrow(
+      /watermark|pending|output|signature|integrity/iu,
+    );
+  });
+
+  it("blocks candidate-memory confirmation when a newly signed episode is pending", async () => {
+    let reads = 0;
+    const pending = await runDream(
+      tokyoFixture,
+      new DeterministicAdapter(),
+      {
+        latestWatermark: () => {
+          reads += 1;
+          return reads === 1 ? "watermark_9" : "watermark_10";
+        },
+      },
+    );
+    expect(pending.newEventsPending).toBe(true);
+    const projection = await createLabProjection(tokyoFixture, pending);
+
+    await expect(
+      confirmMemory(projection, projection.memoryProposals[0]!),
+    ).rejects.toThrow(/pending|stale|watermark|refresh/iu);
+  });
+
+  it("applies the same current-window gate in public memory review and semantic replay", async () => {
+    const due = await makeDueMemoryProjection(result);
+
+    await expect(
+      confirmMemory(due, due.memoryProposals[0]!),
+    ).rejects.toThrow(/expired|current/iu);
+  });
+
+  it("rejects edit-plan ledger entries because no signed public edit API exists", async () => {
+    const accepted = await acceptProposal(base, base.proposals[0]!);
+    const forged = clone(accepted);
+    const original = forged.reviewActions[0];
+    if (
+      original === undefined ||
+      original.targetKind !== "plan" ||
+      original.action !== "accept_plan"
+    ) {
+      throw new TypeError("missing accepted plan review");
+    }
+    const editDigest = await sha256({
+      kind: "edit_plan",
+      key: original.idempotencyKey,
+      previousAudit: base.auditSignature,
+    });
+    const action: ReviewAction = {
+      ...original,
+      id: domainIds.reviewAction(
+        `review_edit_plan_${editDigest.slice(0, 20)}`,
+      ),
+      action: "edit_plan",
+    };
+    const auditSignature = await sha256({
+      kind: "review_audit_transition",
+      version: "1",
+      previousAudit: base.auditSignature,
+      action,
+      planContentSignature: forged.planContentSignature,
+      dreamOutputSignature: forged.dreamOutputSignature,
+    });
+    forged.reviewActions = [action];
+    forged.lastReview = action;
+    forged.proposals = clone(base.proposals);
+    forged.auditSignature = auditSignature;
+    forged.activePlan.auditSignature = auditSignature;
+    forged.planVersions[1]!.auditSignature = auditSignature;
+
+    await expect(verifyReviewProjection(forged)).rejects.toThrow(
+      /edit|unsupported|public/iu,
+    );
+  });
+
+  it("does not undo deletion into an already-expired pending state", async () => {
+    const due = await makeDueMemoryProjection(result);
+    const deleted = await deleteMemory(
+      due,
+      due.memoryProposals[0]!,
+      "清理已过期候选",
+    );
+
+    await expect(
+      undoMemoryReview(deleted, deleted.lastReview!.id),
+    ).rejects.toThrow(/expired|pending|restore/iu);
+  });
+
+  it("uses an allow-list for memory uses and rejects unknown executable capabilities", async () => {
+    const unsafe = clone(result);
+    const memory = unsafe.memoryProposals[0];
+    if (memory === undefined) throw new TypeError("missing memory proposal");
+    (memory.allowedUses as unknown as string[]).push("execute_booking");
+    (memory.candidateClaim.allowedUses as unknown as string[]).push(
+      "execute_booking",
+    );
+    memory.idempotencyKey = await sha256({
+      kind: "memory_proposal",
+      inputSnapshotSignature: unsafe.inputSnapshotSignature,
+      candidateClaim: memory.candidateClaim,
+      supportEvidenceAnchorIds: memory.supportEvidenceAnchors.map(
+        (anchor) => anchor.id,
+      ),
+      counterEvidenceAnchorIds: memory.counterEvidenceAnchors.map(
+        (anchor) => anchor.id,
+      ),
+      status: "needs_confirmation",
+    });
+    const signed = await resignDreamResult(unsafe);
+
+    await expect(async () => {
+      const projection = await createLabProjection(tokyoFixture, signed);
+      await confirmMemory(projection, projection.memoryProposals[0]!);
+    }).rejects.toThrow(/allowed|unsafe|execute|memory/iu);
+  });
+
+  it("audit-binds dependency invalidation on plan undo while preserving an independent branch", async () => {
+    const accepted = await acceptProposal(base, base.proposals[0]!);
+    const undone = await undoPlanReview(accepted, accepted.lastReview!.id);
+    if (isPlanUndoResolution(undone)) {
+      throw new TypeError("unexpected undo resolution");
+    }
+
+    expect(
+      undone.scenarios.find(
+        (scenario) => scenario.id === base.proposals[0]!.scenarioId,
+      ),
+    ).toMatchObject({
+      status: "needs_refresh",
+      feasible: false,
+      zeroHardConflict: false,
+    });
+    expect(
+      undone.lastReview?.deterministicForwardPatch.map((item) => item.path),
+    ).toEqual(
+      expect.arrayContaining([
+        "/proposals/0/reviewStatus",
+        "/scenarios/0/status",
+        "/scenarios/0/feasible",
+        "/scenarios/0/zeroHardConflict",
+      ]),
+    );
+    await expect(verifyReviewProjection(undone)).resolves.toBeUndefined();
+
+    const unboundRestore = clone(undone);
+    unboundRestore.scenarios[0] = clone(base.scenarios[0]!);
+    await expect(verifyReviewProjection(unboundRestore)).rejects.toThrow(
+      /audit|dependency|replay|projection|integrity/iu,
+    );
+
+    const alternate = await acceptProposal(undone, undone.proposals[1]!);
+    expect(alternate.activePlan.sourceProposalId).toBe(
+      undone.proposals[1]!.id,
+    );
   });
 });

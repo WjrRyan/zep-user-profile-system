@@ -14,10 +14,12 @@ import { validateScenarioPatch } from "./simulator";
 import type {
   AllowedUse,
   Claim,
+  Conflict,
   DreamFixture,
   DreamRun,
   EvidenceAnchor,
   FactualPremiseId,
+  Hypothesis,
   JsonValue,
   LabProjection,
   MemoryProposal,
@@ -30,16 +32,27 @@ import type {
   Proposal,
   ReviewAction,
   ReviewActionId,
+  Scenario,
   SourceRef,
 } from "./types";
 import { domainIds } from "./types";
 
 const forbiddenObjectKeys = new Set(["__proto__", "prototype", "constructor"]);
-const memoryForbiddenUses = new Set<AllowedUse>([
-  "constraint",
-  "planning",
-  "ranking",
+const memoryAllowedUses = new Set<AllowedUse>([
+  "personalization",
+  "narration",
 ]);
+
+function hasOnlyAllowedMemoryUses(uses: readonly unknown[]): boolean {
+  return (
+    new Set(uses).size === uses.length &&
+    uses.every(
+      (use) =>
+        typeof use === "string" &&
+        memoryAllowedUses.has(use as AllowedUse),
+    )
+  );
+}
 
 export class ReviewStateError extends Error {
   constructor(message: string) {
@@ -380,8 +393,8 @@ async function assertSignedMemoryProposal(
     proposal.scope !== "family-trip" ||
     proposal.candidateClaim.scope !== "family-trip" ||
     proposal.candidateClaim.status !== "candidate" ||
-    proposal.allowedUses.some((use) => memoryForbiddenUses.has(use)) ||
-    proposal.candidateClaim.allowedUses.some((use) => memoryForbiddenUses.has(use)) ||
+    !hasOnlyAllowedMemoryUses(proposal.allowedUses) ||
+    !hasOnlyAllowedMemoryUses(proposal.candidateClaim.allowedUses) ||
     !canonicalEqual(proposal.allowedUses, proposal.candidateClaim.allowedUses) ||
     proposal.committedClaimId !== undefined
   ) {
@@ -447,10 +460,21 @@ async function validateSignedBaseline(
     result.inputSignature !== expectedInputSignature ||
     result.inputSnapshotSignature !== expectedInputSignature ||
     result.signatures.inputSnapshotSignature !== expectedInputSignature ||
-    result.run.inputWatermark !== result.inputWatermark ||
-    result.run.newEventsPending !== result.newEventsPending
+    result.run.inputWatermark !== result.inputWatermark
   ) {
     throw new ReviewIntegrityError("Dream input snapshot signature failed exact recomputation.");
+  }
+  if (
+    result.run.latestWatermark !== result.latestWatermark ||
+    result.run.newEventsPending !== result.newEventsPending ||
+    typeof result.latestWatermark !== "string" ||
+    result.latestWatermark.length === 0 ||
+    result.newEventsPending !==
+      (result.latestWatermark !== result.inputWatermark)
+  ) {
+    throw new ReviewIntegrityError(
+      "Dream final watermark and pending-event integrity failed exact validation.",
+    );
   }
   const expectedPlanSignature = await computePlanContentSignature(fixture.plan);
   if (
@@ -528,6 +552,11 @@ async function validateSignedBaseline(
     memoryProposals: result.memoryProposals,
     wakeReport: result.wakeReport,
     narration: result.narration,
+    watermark: {
+      inputWatermark: result.inputWatermark,
+      latestWatermark: result.latestWatermark,
+      newEventsPending: result.newEventsPending,
+    },
   });
   if (
     result.dreamOutputSignature !== expectedDreamSignature ||
@@ -1088,6 +1117,10 @@ interface MemoryReplayEffect {
 interface ReviewReplayState {
   planVersions: PlanVersion[];
   activePlan: PlanVersion;
+  dreamRuns: DreamRun[];
+  conflicts: Conflict[];
+  hypotheses: Hypothesis[];
+  scenarios: Scenario[];
   proposals: Proposal[];
   memoryProposals: MemoryProposal[];
   claims: Claim[];
@@ -1096,6 +1129,204 @@ interface ReviewReplayState {
   planEffects: Map<string, PlanReplayEffect>;
   memoryEffects: Map<string, MemoryReplayEffect>;
   reversedReviews: Set<string>;
+}
+
+interface ArtifactDependencyState {
+  dreamRuns: DreamRun[];
+  conflicts: Conflict[];
+  hypotheses: Hypothesis[];
+  scenarios: Scenario[];
+  proposals: Proposal[];
+}
+
+interface DependencyInvalidationResult extends ArtifactDependencyState {
+  forwardPatch: PlanPatchOperation[];
+  inversePatch: PlanPatchOperation[];
+}
+
+function dependencyPatch(
+  id: string,
+  path: string,
+  value: JsonValue,
+): PlanPatchOperation {
+  return { id, op: "replace", path, value };
+}
+
+/**
+ * Invalidates only artifacts that can be reached from the withdrawn plan head.
+ * The accepted proposal and its scenario are review-source artifacts, so they
+ * are closed explicitly. Sibling branches from the same frozen run remain
+ * reviewable. A later run is stale only when one of its proposals names the
+ * withdrawn version as its base; its stage outputs provide the exact closure
+ * for conflicts, hypotheses, scenarios, and proposals.
+ */
+function invalidatePlanDependencies(
+  input: ArtifactDependencyState,
+  withdrawnPlanId: PlanVersion["id"],
+  sourceProposalId: Proposal["id"],
+): DependencyInvalidationResult {
+  const dreamRuns = input.dreamRuns.slice();
+  const conflicts = input.conflicts.slice();
+  const hypotheses = input.hypotheses.slice();
+  const scenarios = input.scenarios.slice();
+  const proposals = input.proposals.slice();
+  const forwardPatch: PlanPatchOperation[] = [];
+  const inversePatch: PlanPatchOperation[] = [];
+
+  const record = (
+    collection: string,
+    index: number,
+    field: string,
+    before: JsonValue,
+    after: JsonValue,
+  ): void => {
+    if (canonicalEqual(before, after)) return;
+    const suffix = `${collection}_${index}_${field}`;
+    const path = `/${collection}/${index}/${field}`;
+    forwardPatch.push(
+      dependencyPatch(`dependency_undo_${suffix}`, path, after),
+    );
+    inversePatch.unshift(
+      dependencyPatch(`dependency_restore_${suffix}`, path, before),
+    );
+  };
+
+  const sourceIndex = proposals.findIndex(
+    (proposal) => proposal.id === sourceProposalId,
+  );
+  const sourceProposal = proposals[sourceIndex];
+  if (sourceProposal === undefined) {
+    throw new ReviewIntegrityError(
+      `Undo source proposal ${sourceProposalId} is missing.`,
+    );
+  }
+  record(
+    "proposals",
+    sourceIndex,
+    "reviewStatus",
+    sourceProposal.reviewStatus,
+    "undone",
+  );
+  proposals[sourceIndex] = { ...sourceProposal, reviewStatus: "undone" };
+
+  const sourceScenarioIndex = scenarios.findIndex(
+    (scenario) => scenario.id === sourceProposal.scenarioId,
+  );
+  const sourceScenario = scenarios[sourceScenarioIndex];
+  if (sourceScenario === undefined) {
+    throw new ReviewIntegrityError(
+      `Undo source scenario ${sourceProposal.scenarioId} is missing.`,
+    );
+  }
+  record(
+    "scenarios",
+    sourceScenarioIndex,
+    "status",
+    sourceScenario.status,
+    "needs_refresh",
+  );
+  record(
+    "scenarios",
+    sourceScenarioIndex,
+    "feasible",
+    sourceScenario.feasible,
+    false,
+  );
+  record(
+    "scenarios",
+    sourceScenarioIndex,
+    "zeroHardConflict",
+    sourceScenario.zeroHardConflict,
+    false,
+  );
+  scenarios[sourceScenarioIndex] = {
+    ...sourceScenario,
+    status: "needs_refresh",
+    feasible: false,
+    zeroHardConflict: false,
+  };
+
+  const dependentProposals = proposals.filter(
+    (proposal) => proposal.basePlanVersionId === withdrawnPlanId,
+  );
+  const dependentRunIds = new Set(
+    dependentProposals.map((proposal) => proposal.dreamRunId),
+  );
+  const dependentOutputIds = new Set<string>();
+  for (let index = 0; index < dreamRuns.length; index += 1) {
+    const run = dreamRuns[index]!;
+    if (!dependentRunIds.has(run.id)) continue;
+    for (const stage of run.stageResults) {
+      for (const id of stage.outputIds) dependentOutputIds.add(id);
+    }
+    record("dreamRuns", index, "status", run.status, "stale_snapshot");
+    dreamRuns[index] = { ...run, status: "stale_snapshot" };
+  }
+
+  for (let index = 0; index < conflicts.length; index += 1) {
+    const conflict = conflicts[index]!;
+    if (!dependentOutputIds.has(conflict.id)) continue;
+    record("conflicts", index, "status", conflict.status, "invalidated");
+    conflicts[index] = { ...conflict, status: "invalidated" };
+  }
+  for (let index = 0; index < hypotheses.length; index += 1) {
+    const hypothesis = hypotheses[index]!;
+    if (!dependentOutputIds.has(hypothesis.id)) continue;
+    record("hypotheses", index, "status", hypothesis.status, "expired");
+    hypotheses[index] = { ...hypothesis, status: "expired" };
+  }
+  for (let index = 0; index < scenarios.length; index += 1) {
+    const scenario = scenarios[index]!;
+    if (
+      scenario.id === sourceScenario.id ||
+      !dependentOutputIds.has(scenario.id)
+    ) {
+      continue;
+    }
+    record("scenarios", index, "status", scenario.status, "needs_refresh");
+    record("scenarios", index, "feasible", scenario.feasible, false);
+    record(
+      "scenarios",
+      index,
+      "zeroHardConflict",
+      scenario.zeroHardConflict,
+      false,
+    );
+    scenarios[index] = {
+      ...scenario,
+      status: "needs_refresh",
+      feasible: false,
+      zeroHardConflict: false,
+    };
+  }
+  for (let index = 0; index < proposals.length; index += 1) {
+    const proposal = proposals[index]!;
+    if (
+      proposal.id === sourceProposal.id ||
+      (!dependentOutputIds.has(proposal.id) &&
+        proposal.basePlanVersionId !== withdrawnPlanId)
+    ) {
+      continue;
+    }
+    record(
+      "proposals",
+      index,
+      "reviewStatus",
+      proposal.reviewStatus,
+      "stale",
+    );
+    proposals[index] = { ...proposal, reviewStatus: "stale" };
+  }
+
+  return {
+    dreamRuns,
+    conflicts,
+    hypotheses,
+    scenarios,
+    proposals,
+    forwardPatch,
+    inversePatch,
+  };
 }
 
 function assertReplayAction(
@@ -1147,7 +1378,7 @@ async function replayAcceptPlan(
   ) {
     throw new ReviewIntegrityError("Accepted proposal was not ready at its replay point.");
   }
-  const scenario = projection.scenarios.find(
+  const scenario = state.scenarios.find(
     (item) => item.id === proposal.scenarioId,
   );
   if (
@@ -1337,6 +1568,11 @@ async function replayUndoPlan(
     acceptedSignature,
     parentSignature,
   });
+  const invalidation = invalidatePlanDependencies(
+    state,
+    effect.plan.id,
+    effect.action.proposalId,
+  );
   const expected: PlanUndoReviewAction = {
     id: await nextReviewId("undo_plan", undoKey, state.auditSignature),
     targetKind: "plan",
@@ -1344,8 +1580,14 @@ async function replayUndoPlan(
     actor: "user",
     occurredAt: projection.reviewIntegrity.result.run.fixedClock,
     idempotencyKey: undoKey,
-    deterministicForwardPatch: effect.action.deterministicInversePatch,
-    deterministicInversePatch: effect.action.deterministicForwardPatch,
+    deterministicForwardPatch: [
+      ...effect.action.deterministicInversePatch,
+      ...invalidation.forwardPatch,
+    ],
+    deterministicInversePatch: [
+      ...invalidation.inversePatch,
+      ...effect.action.deterministicForwardPatch,
+    ],
     proposalId: effect.action.proposalId,
     planVersionId: effect.action.planVersionId,
     beforePlanSignature: acceptedSignature,
@@ -1359,8 +1601,11 @@ async function replayUndoPlan(
     parentSignature,
     projection.dreamOutputSignature,
   );
-  const { proposal, index } = replayProposal(state, effect.action.proposalId);
-  state.proposals[index] = { ...proposal, reviewStatus: "undone" };
+  state.dreamRuns = invalidation.dreamRuns;
+  state.conflicts = invalidation.conflicts;
+  state.hypotheses = invalidation.hypotheses;
+  state.scenarios = invalidation.scenarios;
+  state.proposals = invalidation.proposals;
   state.activePlan = expectedActivePlanView(
     effect.parent,
     parentSignature,
@@ -1468,6 +1713,40 @@ async function replayMemoryDecision(
     projection.reviewIntegrity.result.run.fixedClock,
     "Dream run fixed clock",
   );
+  const requiresCurrent = [
+    "confirm_memory",
+    "reject_memory",
+    "defer_memory",
+  ].includes(action.action);
+  if (
+    requiresCurrent &&
+    projection.reviewIntegrity.result.run.newEventsPending
+  ) {
+    throw new ReviewIntegrityError(
+      "Current memory review cannot replay while new events are pending.",
+    );
+  }
+  if (requiresCurrent) {
+    try {
+      assertCurrentWindow(
+        clock,
+        `Memory proposal ${proposal.id}`,
+        proposal.proposedAt,
+        proposal.expiresAt,
+      );
+      assertCurrentWindow(
+        clock,
+        `Candidate claim ${proposal.candidateClaim.id}`,
+        proposal.candidateClaim.validFrom,
+        proposal.candidateClaim.validTo,
+      );
+    } catch (error) {
+      const message = error instanceof Error ? error.message : "unknown time-window error";
+      throw new ReviewIntegrityError(
+        `Memory semantic replay violated its current-window gate: ${message}`,
+      );
+    }
+  }
   if (
     action.action === "expire_memory" &&
     (proposal.status !== "needs_confirmation" && proposal.status !== "deferred")
@@ -1576,11 +1855,12 @@ async function replayUndoMemory(
     );
   } else {
     if (
-      effect.action.action === "expire_memory" &&
+      (effect.beforeProposal.status === "needs_confirmation" ||
+        effect.beforeProposal.status === "deferred") &&
       requireInstant(effect.beforeProposal.expiresAt, "Memory proposal expiry") <= clock
     ) {
       throw new ReviewIntegrityError(
-        "Expired memory cannot be reversed into an already-expired pending state.",
+        "Memory cannot be reversed into an already-expired pending state.",
       );
     }
     restored = effect.beforeProposal;
@@ -1655,10 +1935,6 @@ export async function verifyReviewProjection(
     !canonicalEqual(projection.evidenceAnchors, fixture.evidenceAnchors) ||
     !canonicalEqual(projection.constraints, fixture.constraints) ||
     !canonicalEqual(projection.inventory, fixture.inventory) ||
-    !canonicalEqual(projection.dreamRuns, [result.run]) ||
-    !canonicalEqual(projection.conflicts, result.conflicts) ||
-    !canonicalEqual(projection.hypotheses, result.hypotheses) ||
-    !canonicalEqual(projection.scenarios, result.scenarios) ||
     projection.snapshotSignature !== result.inputSnapshotSignature ||
     projection.dreamOutputSignature !== result.dreamOutputSignature
   ) {
@@ -1681,6 +1957,10 @@ export async function verifyReviewProjection(
   const state: ReviewReplayState = {
     planVersions: [basePlan],
     activePlan: basePlan,
+    dreamRuns: snapshotPlainData([result.run], "replay.dreamRuns"),
+    conflicts: snapshotPlainData(result.conflicts, "replay.conflicts"),
+    hypotheses: snapshotPlainData(result.hypotheses, "replay.hypotheses"),
+    scenarios: snapshotPlainData(result.scenarios, "replay.scenarios"),
     proposals: snapshotPlainData(result.proposals, "replay.proposals"),
     memoryProposals: snapshotPlainData(
       result.memoryProposals,
@@ -1701,7 +1981,9 @@ export async function verifyReviewProjection(
       if (action.action === "accept_plan") {
         await replayAcceptPlan(projection, state, action);
       } else if (action.action === "edit_plan") {
-        await replayEditPlan(projection, state, action);
+        throw new ReviewIntegrityError(
+          "Plan edit ledger actions are unsupported until a signed public edit API exists.",
+        );
       } else if (action.action === "undo") {
         await replayUndoPlan(projection, state, action);
       } else {
@@ -1719,6 +2001,10 @@ export async function verifyReviewProjection(
   if (
     !canonicalEqual(projection.planVersions, state.planVersions) ||
     !canonicalEqual(projection.activePlan, state.activePlan) ||
+    !canonicalEqual(projection.dreamRuns, state.dreamRuns) ||
+    !canonicalEqual(projection.conflicts, state.conflicts) ||
+    !canonicalEqual(projection.hypotheses, state.hypotheses) ||
+    !canonicalEqual(projection.scenarios, state.scenarios) ||
     !canonicalEqual(projection.proposals, state.proposals) ||
     !canonicalEqual(projection.memoryProposals, state.memoryProposals) ||
     !canonicalEqual(projection.claims, state.claims) ||
@@ -1980,6 +2266,11 @@ async function assertMemoryIntegrity(
   }
   const run = latestRunForProjection(projection);
   const clock = requireInstant(run.fixedClock, "Dream run fixed clock");
+  if (requireCurrent && run.newEventsPending) {
+    throw new StaleProposalError(
+      "Candidate memory requires refresh because new events are pending.",
+    );
+  }
   const supportIds = proposal.supportEvidenceAnchors.map((item) => item.id);
   const counterIds = proposal.counterEvidenceAnchors.map((item) => item.id);
   if (
@@ -2005,8 +2296,8 @@ async function assertMemoryIntegrity(
     proposal.scope !== "family-trip" ||
     proposal.candidateClaim.scope !== "family-trip" ||
     proposal.candidateClaim.status !== "candidate" ||
-    proposal.allowedUses.some((use) => memoryForbiddenUses.has(use)) ||
-    proposal.candidateClaim.allowedUses.some((use) => memoryForbiddenUses.has(use)) ||
+    !hasOnlyAllowedMemoryUses(proposal.allowedUses) ||
+    !hasOnlyAllowedMemoryUses(proposal.candidateClaim.allowedUses) ||
     !canonicalEqual(proposal.allowedUses, proposal.candidateClaim.allowedUses)
   ) {
     throw new ReviewIntegrityError("Candidate memory scope or allowed uses are unsafe.");
@@ -2297,6 +2588,17 @@ export async function undoPlanReview(
     acceptedSignature,
     parentSignature,
   });
+  const invalidation = invalidatePlanDependencies(
+    {
+      dreamRuns: projection.dreamRuns,
+      conflicts: projection.conflicts,
+      hypotheses: projection.hypotheses,
+      scenarios: projection.scenarios,
+      proposals: projection.proposals,
+    },
+    accepted.id,
+    target.proposalId,
+  );
   const action: PlanUndoReviewAction = {
     id: await nextReviewId("undo_plan", undoKey, projection.auditSignature),
     targetKind: "plan",
@@ -2304,8 +2606,14 @@ export async function undoPlanReview(
     actor: "user",
     occurredAt: run.fixedClock,
     idempotencyKey: undoKey,
-    deterministicForwardPatch: target.deterministicInversePatch,
-    deterministicInversePatch: target.deterministicForwardPatch,
+    deterministicForwardPatch: [
+      ...target.deterministicInversePatch,
+      ...invalidation.forwardPatch,
+    ],
+    deterministicInversePatch: [
+      ...invalidation.inversePatch,
+      ...target.deterministicForwardPatch,
+    ],
     proposalId: target.proposalId,
     planVersionId: target.planVersionId,
     beforePlanSignature: acceptedSignature,
@@ -2330,9 +2638,11 @@ export async function undoPlanReview(
     ...projection,
     activePlan,
     planVersions: projection.planVersions,
-    proposals: projection.proposals.map((item) =>
-      item.id === target.proposalId ? { ...item, reviewStatus: "undone" } : item,
-    ),
+    dreamRuns: invalidation.dreamRuns,
+    conflicts: invalidation.conflicts,
+    hypotheses: invalidation.hypotheses,
+    scenarios: invalidation.scenarios,
+    proposals: invalidation.proposals,
     reviewActions: [...projection.reviewActions, action],
     planContentSignature: parentSignature,
     auditSignature,
@@ -2448,12 +2758,13 @@ export async function undoMemoryReview(
   } else {
     restored = memoryProposalFromInverse(target, proposalIndex);
     if (
-      target.action === "expire_memory" &&
+      (restored.status === "needs_confirmation" ||
+        restored.status === "deferred") &&
       requireInstant(restored.expiresAt, "Memory proposal expiry") <=
         requireInstant(run.fixedClock, "Dream run fixed clock")
     ) {
       throw new ReviewStateError(
-        "Expired memory cannot be restored to an already-expired pending state.",
+        "Memory cannot be restored to an already-expired pending state.",
       );
     }
     claims = applyClaimPatch(projection.claims, target.deterministicInversePatch);

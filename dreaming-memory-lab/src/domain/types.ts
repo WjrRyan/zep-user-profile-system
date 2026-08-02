@@ -398,6 +398,7 @@ export interface DreamRun {
   outputSignature?: string;
   status: DreamRunStatus;
   inputWatermark: string;
+  latestWatermark: string;
   newEventsPending: boolean;
 }
 
@@ -413,7 +414,7 @@ export interface Conflict {
   evidenceRefs: EvidenceAnchorId[];
   severity: ConflictSeverity;
   resolutionPolicy: string;
-  status: "open" | "resolved" | "waived";
+  status: "open" | "resolved" | "waived" | "invalidated";
   affectedPlanItems: string[];
 }
 

@@ -565,7 +565,7 @@ describe("runDream", () => {
     expect(result.dreamOutputSignature).toBeUndefined();
   });
 
-  it("keeps the frozen output signatures when a newer repository watermark arrives", async () => {
+  it("keeps frozen inputs but binds the final watermark and pending-event state into the output signature", async () => {
     const started = deferred<void>();
     const release = deferred<void>();
     let watermark = "watermark_9";
@@ -596,9 +596,13 @@ describe("runDream", () => {
     expect(withPendingEvent.inputSnapshotSignature).toBe(
       replay.inputSnapshotSignature,
     );
-    expect(withPendingEvent.dreamOutputSignature).toBe(
+    expect(withPendingEvent.dreamOutputSignature).not.toBe(
       replay.dreamOutputSignature,
     );
+    expect(withPendingEvent.latestWatermark).toBe("watermark_10");
+    expect(withPendingEvent.run.latestWatermark).toBe("watermark_10");
+    expect(replay.latestWatermark).toBe("watermark_9");
+    expect(replay.run.latestWatermark).toBe("watermark_9");
   });
 
   it("freezes the fixture synchronously before the first await", async () => {
@@ -630,7 +634,7 @@ describe("runDream", () => {
     expect(frozen.inputSnapshotSignature).toBe(
       pristine.inputSnapshotSignature,
     );
-    expect(frozen.dreamOutputSignature).toBe(pristine.dreamOutputSignature);
+    expect(frozen.dreamOutputSignature).not.toBe(pristine.dreamOutputSignature);
     expect(frozen.newEventsPending).toBe(true);
   });
 
@@ -723,7 +727,7 @@ describe("runDream", () => {
     expect(result.inputSnapshotSignature).toBe(
       pristine.inputSnapshotSignature,
     );
-    expect(result.dreamOutputSignature).toBe(pristine.dreamOutputSignature);
+    expect(result.dreamOutputSignature).not.toBe(pristine.dreamOutputSignature);
   });
 
   it("rejects accessors during Freeze without invoking them", async () => {

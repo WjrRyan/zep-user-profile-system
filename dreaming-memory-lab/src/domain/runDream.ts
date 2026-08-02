@@ -135,6 +135,7 @@ export interface DreamRunResult {
   outputSignature?: string;
   dreamOutputSignature?: string;
   inputWatermark: string;
+  latestWatermark: string;
   newEventsPending: boolean;
   error?: DreamRunError;
 }
@@ -1495,6 +1496,7 @@ function makeResult(
     planContentSignature: string;
     dreamOutputSignature?: string;
     inputWatermark: string;
+    latestWatermark: string;
     newEventsPending: boolean;
     runId: DreamRunId;
     status: DreamRun["status"];
@@ -1539,6 +1541,7 @@ function makeResult(
       : { outputSignature: state.dreamOutputSignature }),
     status: state.status,
     inputWatermark: state.inputWatermark,
+    latestWatermark: state.latestWatermark,
     newEventsPending: state.newEventsPending,
   };
   const result: DreamRunResult = {
@@ -1565,6 +1568,7 @@ function makeResult(
           dreamOutputSignature: state.dreamOutputSignature,
         }),
     inputWatermark: state.inputWatermark,
+    latestWatermark: state.latestWatermark,
     newEventsPending: state.newEventsPending,
     ...(state.error === undefined ? {} : { error: state.error }),
   };
@@ -1585,6 +1589,7 @@ export async function runDream(
   let inputSnapshotSignature = "";
   let planContentSignature = "";
   let inputWatermark = "unavailable";
+  let latestWatermark = "unavailable";
   let runId = domainIds.dreamRun("run_unavailable");
   let claims: Claim[] = [];
   let conflicts: Conflict[] = [];
@@ -1621,6 +1626,7 @@ export async function runDream(
         ? deriveFixtureWatermark(frozenFixture)
         : watermarkReader());
     inputWatermark = assertWatermark(await capturedWatermark, "freeze");
+    latestWatermark = inputWatermark;
     throwIfAborted(signal, "freeze");
     const manifest = {
       snapshotId: frozenFixture.id,
@@ -1969,7 +1975,7 @@ export async function runDream(
     ];
     beginStage(stages, currentStage, reviewIds);
     throwIfAborted(signal, currentStage);
-    const latestWatermark =
+    latestWatermark =
       watermarkReader === undefined
         ? deriveFixtureWatermark(fixture, "latestFixtureWatermark")
         : assertWatermark(await watermarkReader(), currentStage);
@@ -2010,6 +2016,11 @@ export async function runDream(
       memoryProposals,
       wakeReport,
       narration,
+      watermark: {
+        inputWatermark,
+        latestWatermark,
+        newEventsPending,
+      },
     });
     throwIfAborted(signal, currentStage);
     stages[stageIndex(currentStage)] = completedReview;
@@ -2029,6 +2040,7 @@ export async function runDream(
       planContentSignature,
       dreamOutputSignature,
       inputWatermark,
+      latestWatermark,
       newEventsPending,
       runId,
       status: "completed",
@@ -2072,6 +2084,7 @@ export async function runDream(
       inputSnapshotSignature,
       planContentSignature,
       inputWatermark,
+      latestWatermark,
       newEventsPending,
       runId,
       status: error instanceof CancellationError ? "canceled" : "failed",
