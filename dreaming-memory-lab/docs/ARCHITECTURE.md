@@ -15,11 +15,12 @@
 
 ```mermaid
 flowchart LR
-    UI["React UI\nProduct / Engineer View"] --> APP["Application Controller\nrun / cancel / replay / review"]
+    UI["React UI\nProduct / Engineer View"] --> APP["Application Controller\nP0: start / skip / choose / evidence\naccept / confirm / two undos"]
+    EXT["Protocol extension controls\npublic cancel / replay / reset / sidecar switch"] -. "not P0 UI" .-> APP
     APP --> KERNEL["Deterministic Dream Kernel\n11 stages"]
     KERNEL --> STORE["In-memory / local projection\nversions + audit"]
     KERNEL --> LOCAL["Deterministic Adapter\ndefault, no network"]
-    KERNEL -. "explicit opt-in" .-> SIDE["Local Sidecar Adapter\nhttp://127.0.0.1 only"]
+    KERNEL -. "injected adapter contract" .-> SIDE["Local Sidecar Adapter\nhttp://127.0.0.1 only"]
     SIDE -.-> MODEL["User-operated local model service"]
     KERNEL --> SANDBOX["Read-only Plan Simulator\nzero external write permission"]
     APP --> REVIEW["Plan Review / Memory Review\nindependent state machines"]
@@ -38,7 +39,7 @@ flowchart LR
 | Simulator | 在克隆计划上应用受控 patch，计算预算/步行/容量/开放日 | 不触发外部动作，不返回事实对象 |
 | Adapter | 提供确定性候选，或向 `127.0.0.1` sidecar 请求受限软候选 | 不掌握硬事实，不静默 fallback |
 | Review | CAS 验证、原子追加 PlanVersion/ReviewAction、Undo | 不修改历史审计，不绕过 expiry |
-| App/UI | 状态呈现、引导演示、证据抽屉和用户动作 | 不自行重算另一套业务真值 |
+| App/UI | P0 呈现 Start/skip/choose/evidence/accept/confirm/two undos；扩展动作明确禁用或不暴露 | 不自行重算另一套业务真值，不把协议扩展伪装成成功 |
 | Verification | 单元、golden、contract、E2E、截图、性能 | 不用动画时长冒充 kernel 性能 |
 
 ## 3. 两层阶段模型
@@ -92,7 +93,7 @@ sequenceDiagram
     R-->>A: append reversal; restore V3 content; advance audit
 ```
 
-Freeze 必须发生在任何 `await` 之前；输入深拷贝并拒绝 accessor、循环引用和非 canonical 数据。运行中新 Episode 不污染 input signature，只把结果标记 `newEventsPending`。取消通过 signal 终止，不发布部分输出。
+Freeze 必须发生在任何 `await` 之前；输入深拷贝并拒绝 accessor、循环引用和非 canonical 数据。运行中新 Episode 不污染 input signature，只把结果标记 `newEventsPending`。领域/Store 的取消语义通过 signal 终止且不发布部分输出；公开 Cancel 控件不属于当前 P0 UI。
 
 ## 5. 确定性设计
 
@@ -101,7 +102,7 @@ Freeze 必须发生在任何 `await` 之前；输入深拷贝并拒绝 accessor�
 - Local Deterministic 路径禁止 `Date.now()`、`Math.random()` 与网络。
 - Scenario 排序先看硬约束，再看显式偏好、风险、成本和扰动；同分使用稳定 ID。
 - Wake narration 只能消费批准的结构化 `WakeReportModel` 与白名单 token；未经授权 markup 失败关闭。
-- Adapter 失败不会与本地结果静默拼接；用户只能明确切换模式或重试。
+- Adapter 失败不会与本地结果静默拼接。显式切换模式或真实重试是协议扩展；当前 P0 只提供 fail-closed 状态预览和清除预览，不宣称完成 Sidecar 切换。
 
 固定实现版本是 `dream-kernel-v1`、`ota-golden-rules-v1`、schema `1`。版本变化必须导致相应 manifest/签名变化。
 
@@ -124,6 +125,8 @@ flowchart TD
 - `feasible=true` 必须同时满足 `zeroHardConflict=true` 和空 `hardViolations`。
 - Proposal 必须只引用允许的事实前提，并记录最早过期时间。
 - Candidate Memory 即使高置信，也不会自动进入 Claims 或计划排名。
+
+P0 Evidence Drawer 的公开链路是 `Proposal.evidenceRefs → Baseline Risk Claim → EvidenceAnchor → SourceRef`。它证明 V3 基线风险，不证明 Hypothetical 分支库存；上图的 Scenario、Hypothesis 与 Conflict 关系属于完整领域图谱。
 
 ## 7. CAS 提交协议
 
@@ -154,14 +157,14 @@ flowchart TD
 
 - 叶子版本：应用 deterministic inverse patch，active head 回到父版本，追加 reversal。
 - 重复 Undo：通过幂等键返回相同 projection。
-- 已有后继版本：返回明确 resolution requirement，不静默改写；可选择 cascade invalidate、从父版本新建分支或取消。
+- 已有后继版本：领域层返回明确 resolution requirement，不静默改写。cascade invalidate 与从父版本新建分支属于协议扩展；当前 P0 只展示禁用选项并允许安全取消。
 - 依赖被撤销版本的派生产物在同一原子 transaction 中失效。
 - Plan 和 Memory 两类 review 独立撤销，不发生隐式联动。
-- Audit append-only；Demo Reset 只是新建本地 demo session 和清 projection，不冒充生产删除。
+- Audit append-only；领域/Store 的 Demo Reset 保持固定 synthetic `demoSessionId` 与 storage key，递增 mutation epoch，并清除同一 fixture/session 的 projection 与持久化状态；它不冒充生产删除。公开 Reset 控件不属于当前 P0。
 
 ## 10. Adapter 与网络边界
 
-默认 `DeterministicAdapter` 标记 `network=false`、`deterministic=true`。可选 `SidecarAdapter`：
+默认 `DeterministicAdapter` 标记 `network=false`、`deterministic=true`。当前 P0 固定使用该路径，没有公开 Adapter 选择器。可注入的 `SidecarAdapter` 属于协议与合同测试扩展：
 
 - 只允许字面 `http://127.0.0.1:<valid-port>`；拒绝 `localhost`、非 HTTP、URL credentials 与异常端口。
 - 必须由应用注入 `fetch`、显式 session token 和正 timeout。
@@ -182,7 +185,7 @@ flowchart TD
 
 ## 12. 架构验收
 
-- 对同一 fixture 连续重放，input 与 output signatures 稳定。
+- 对同一 fixture 做领域重放，input 与 output signatures 稳定；该验收不依赖公开 Replay 按钮。
 - Freeze 后的外部对象修改不影响当前 run；accessor/循环/原型污染 patch 被拒绝。
 - 两个 golden scenarios 精确得到 ¥18,870/6.4 km 与 ¥19,330/4.1 km，硬冲突均为 0。
 - stale/expired premise、错误 head、被篡改签名或 infeasible scenario 均不能提交。

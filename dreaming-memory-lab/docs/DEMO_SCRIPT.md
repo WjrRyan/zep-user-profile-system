@@ -1,6 +1,6 @@
 # OTA Dreaming Memory Lab 演示脚本
 
-> **Status:** 固定讲解脚本与点击路径；只有 UI/E2E 实际提供对应控件后，才能作为可执行演示证据。<br>
+> **Status:** 当前 P0 可点击讲解脚本；最终可执行性仍以目标构建的 UI/E2E 为证据。<br>
 > **Audience:** AI 产品经理、团队负责人、售前/内部分享者、技术讲解者与评审者。<br>
 > **Source of truth:** [批准版设计规格](../../docs/superpowers/specs/2026-08-01-ota-dreaming-memory-lab-design.md) · [实施计划](../../docs/superpowers/plans/2026-08-01-ota-dreaming-memory-lab.md)<br>
 > **Scope:** 一个精确 5 分钟 Guided Demo、一个 30 秒电梯版、演示前检查、失败恢复与问答要点。<br>
@@ -13,19 +13,19 @@
 
 1. 在项目目录执行 `npm run verify`；若未通过，明确说明失败范围，不说“已完整跑通”。
 2. 执行 `npm run dev`，打开终端给出的 `127.0.0.1` 地址。
-3. 选择 `Local Deterministic`，关闭真实网络或启用 E2E 网络拦截。
-4. 点击“重置东京演示”；确认页头显示 `Synthetic Data · 未预订`。
-5. 确认 Plan V3 总价 ¥18,250、房间容量 3、Day 2 11.8 km。
-6. 确认 Guided Demo 回到 `1/5`，证据抽屉关闭，Product View 选中。
-7. 演示 5 分钟版时不要临时切 sidecar；sidecar 只在技术问答中展示失败边界。
+3. 使用预演浏览器上下文打开页面，确认 Guided Demo 位于 `1/5`。当前 P0 没有公开 Reset，不能把 Store reset 写成可点击按钮。
+4. 确认页头显示 `Synthetic Data`、全程未预订与本地确定性模拟器边界。
+5. 在预演上下文进入 Awake，确认 Plan V3 总价 ¥18,250、房间容量 3、Day 2 11.8 km；随后关闭它，另开无该站点状态的新上下文作为正式演示，并再次确认位于 `1/5`。
+6. 5 分钟主路径固定使用 Local Deterministic；当前 P0 没有 Sidecar 模式选择器。
+7. 若要证明断网请求数为 0，使用目标构建的 E2E 网络拦截记录，不能用界面中的 `外部操作 0` 代替浏览器网络证据。
 
-若当前 UI 没有上述标签或操作，使用本文作为产品脚本而不是伪称点击已存在；演示前应以实际 E2E 定位符更新按钮名称。
+业务闭环只包含 Start/skip/choose/evidence/accept/confirm/two undos；“开始 5 分钟演示”、打开/关闭 Drawer 与“进入审核与版本”只是讲解导航。公开 Replay/Cancel/Reset、Sidecar 切换、edit/reject/defer/delete 与 cascade/branch 均不进入本次主路径。若目标构建的按钮名称不同，按实际 E2E 定位符更新脚本，不伪称控件存在。
 
 ## 2. 精确 5 分钟脚本
 
 ### 0:00–0:30｜Step 1/5：先给结果钩子
 
-**操作**：点击“开始 5 分钟演示”，停留在结果钩子卡。
+**操作**：先停留在起始页，指向 `3 个风险 / 2 个安全分支 / 0 次外部操作`。讲完结果钩子后点击“开始 5 分钟演示”，进入 Awake Context。
 
 **讲稿**：
 
@@ -35,7 +35,7 @@
 
 ### 0:30–1:05｜Step 2/5：Awake Context
 
-**操作**：点击“下一步”。依次指向 Plan V3、Episode 时间线和 Trigger Card。
+**操作**：依次指向 Plan V3、Episode 时间线和 Trigger Card；本段结尾点击 `Start Dream`。
 
 **讲稿**：
 
@@ -45,17 +45,17 @@
 
 ### 1:05–1:45｜Step 3/5：Dream Run
 
-**操作**：点击“开始 Dream”。Product View 指向 Recall → Reconcile → Imagine → Wake；随后打开 Engineer Drawer，快速滑过 11 个阶段，再关回 Product View。
+**操作**：在 Dream Run 页面指向 Recall → Reconcile → Imagine → Wake；点击“打开工程轨迹”，快速滑过 11 个阶段与签名，再点击“关闭”；最后点击“跳过回放并查看醒来报告”。
 
 **讲稿**：
 
-> 产品只看四步：回忆、校对、推演、醒来。工程视角是 Freeze、Replay、Extract、Consolidate、Resolve、Incubate、Simulate、Critique、Rank、Wake、ReviewReady。注意屏幕区分了真实内核耗时和可跳过的演示回放；动画不是计算性能。相同 manifest 重放会得到相同 Dream Output Signature。
+> 产品只看四步：回忆、校对、推演、醒来。工程视角是 Freeze、Replay、Extract、Consolidate、Resolve、Incubate、Simulate、Critique、Rank、Wake、ReviewReady。工程轨迹中的 duration unit 是确定性工作量单位，不是 wall-clock duration，也不是性能结论。相同 manifest 的签名一致性由领域重放测试验证，当前主路径不点击公开 Replay。
 
-**屏幕证据**：4 个宏阶段；11 个 runtime stages；真实耗时；Local Deterministic；input/output signatures。
+**屏幕证据**：4 个宏阶段；11 个 runtime stages；deterministic duration units；Local Deterministic；input/output signatures。
 
-### 1:45–3:25｜Step 4/5：Wake Report、方案比较与证据
+### 1:45–3:20｜Step 4/5：Wake Report、方案比较与证据
 
-**操作**：点击“下一步”。先扫 3 个冲突，再在方案对比中选中“舒适优先”；打开容量冲突的“查看证据”，展示链路后关闭 Drawer；最后指向 Candidate Memory。
+**操作**：先扫 3 个冲突；点击“选择舒适优先”；点击该卡片的“查看为何需要换房的基线风险证据”，展示链路后点击“关闭”；最后指向 Candidate Memory，再点击“进入审核与版本”。
 
 **讲稿**：
 
@@ -63,23 +63,23 @@
 
 > 极简变更是 ¥18,870、Day 2 6.4 公里；舒适优先是 ¥19,330、4.1 公里。两者容量都是 4、楼梯和闭馆为 0、硬约束违反为 0。这里不是模型自由打分：人数、价格、容量、营业日和步行由确定性内核验证。
 
-> 每条建议都能从 Proposal 追到 Scenario、Claim、EvidenceAnchor 和原始 SourceRef；Anchor 还校验原文位置、hash、归一化值和谓词。旁边这条“家庭旅行偏好低步行和下午留白”只是 Candidate Memory，置信度 0.7、30 天到期，未确认前不参与规划或排序。
+> 当前抽屉诚实展示 `Proposal.evidenceRefs → Baseline Risk Claim → EvidenceAnchor → SourceRef`：原始容量 `3` 证明 V3 旧房型存在风险，不证明假设分支的房型库存为 `4`；分支容量与其他模拟指标在方案卡中单独标为 Hypothetical。Anchor 还校验原文位置、hash、归一化值和谓词。旁边这条“家庭旅行偏好低步行和下午留白”只是 Candidate Memory，领域目标置信度为 0.7、30 天到期，未确认前不参与规划或排序。
 
-**屏幕证据**：`9 → 12 → 3 → 3 → 2 → 2`；两个方案精确数字；Evidence Drawer；Candidate `needs_confirmation`。
+**屏幕证据**：`9 → 12 → 3 → 3 → 2 → 2`；两个方案精确数字；基线风险 Evidence Drawer；Candidate `needs_confirmation`。`confidence=0.7` 是否已在目标构建显示，须以该构建的 UI/E2E 为准。
 
-### 3:25–4:50｜Step 5/5：Review、V4 Draft 与双重 Undo
+### 3:20–4:45｜Step 5/5：Review、V4 Draft 与双重 Undo
 
-**操作**：点击“接受舒适优先”；指向 Plan V4 Draft 与签名卡。然后单独点击 Candidate Memory 的“确认，仅家庭旅行”；再点击“撤销计划变更”，最后点击“撤销记忆确认”。
+**操作**：点击“接受为 V4 草案”；指向 Plan V4 Draft 与签名卡。然后点击“单独确认 Candidate Memory”；再点击“撤销 Plan V4 Draft”，最后点击“撤销已确认记忆”。
 
 **讲稿**：
 
 > 接受前系统重新检查当前 plan head、冻结快照、必要前提是否仍有效、Scenario 是否零硬冲突，以及 validation signature 和 idempotency key。通过后只生成 `plan_version_tokyo_v4_draft`，没有订单、付款或外部写入。
 
-> 记忆确认是另一条审核记录，作用域只有 family-trip。现在先 Undo 计划：Plan Content Signature 恢复 V3，但 Audit Signature 继续前进，因为接受与撤销都没有被抹掉。再单独 Undo 记忆，证明 Plan 与 Memory 可以分别治理。若计划已有后继版本，系统不会静默回退，而会要求 cascade、branch 或 cancel。
+> 记忆确认是另一条审核记录，作用域只有 family-trip。现在先 Undo 计划：Plan Content Signature 恢复 V3，但 Audit Signature 继续前进，因为接受与撤销都没有被抹掉。再单独 Undo 记忆，证明 Plan 与 Memory 可以分别治理。后继版本的 cascade/branch 属于协议扩展，当前 P0 只说明该边界，不在主路径执行。
 
 **屏幕证据**：V4 Draft / 未预订；三签名；V3 content 恢复；Audit 前进；两类独立 ReviewActions。
 
-### 4:50–5:00｜收束
+### 4:45–5:00｜收束
 
 **操作**：停在最终状态卡。
 
@@ -114,7 +114,7 @@
 3. 说明 factual premises 不含 `sim_`；只有 feasible + zeroHardConflict 才形成 Proposal。
 4. 展示 `basePlanVersionId/inputSnapshotSignature/requiredPremiseIds/earliestPremiseExpiry/validationSignature/idempotencyKey`。
 5. 解释三签名：content 可回退、dream output 稳定、audit 只前进。
-6. 说明 sidecar 仅 `127.0.0.1`、软 candidate、严格 schema、无静默 fallback。
+6. 说明 SidecarAdapter 契约仅允许 `127.0.0.1`、软 candidate、严格 schema、无静默 fallback；公开 Sidecar 切换不属于 P0 UI。
 
 ## 5. 常见问答
 
@@ -128,7 +128,7 @@ A：P0 的金额、步行、容量、营业和硬约束由本地确定性内核�
 A：Dreaming 是后台推演，不应扩大行动权限。动态库存还可能过期，因此 Demo 明确停在 Draft。
 
 **Q：长期记忆会不会越记越错？**<br>
-A：推断先进入 Candidate Memory，显示证据、作用域、用途和过期时间；确认后才晋升，删除/撤销会使依赖失效。
+A：推断先进入 Candidate Memory，目标 UI 展示证据、作用域、用途、置信度和过期时间；当前 P0 只支持独立确认与撤销确认。reject/defer/delete 及其依赖失效属于协议扩展。
 
 **Q：Dreaming 是行业标准吗？**<br>
 A：不是。它是多家产品对不同后台综合机制使用的共同隐喻；本项目阶段和 schema 是自己的可审计实现。
@@ -136,14 +136,16 @@ A：不是。它是多家产品对不同后台综合机制使用的共同隐喻�
 **Q：为什么当前候选没有反例？**<br>
 A：schema 支持 counter evidence，但当前黄金 fixture 没有来源闭包完整的商务独行 Episode，因此运行时如实为 0，不伪造证据。
 
-## 6. 故障恢复脚本
+## 6. 主路径外的安全状态预览
 
-- **Dream 失败：** 说“失败是可见状态；系统保留上一稳定 projection，没有部分 Proposal”，点击“切回 Local Deterministic / 重试”。
-- **动画卡顿：** 点击“跳过回放”，直接展示已完成的真实 kernel 结果；不要把动画问题说成计算问题。
-- **Proposal 过期：** 展示“需刷新”，解释 expiry 是执行门，重置 fixture 后重跑。
+其中“Adapter 超时”和“库存过期”只切换 fail-closed 预览，不调用 Sidecar、不重跑 Dream，也不修改 Plan、Memory、可信 projection 或审核账本；其余条目是讲解者的安全操作说明：
+
+- **Dream/Adapter 失败边界：** 在 Review 页点击“Adapter 超时”失败预览，说“系统保留可信 projection，没有部分提交”，再点击“清除预览并保留可信投影”。这不是一次真实 Sidecar 调用或模式切换。
+- **阶段轨迹卡顿：** 点击“跳过回放并查看醒来报告”，直接展示已完成的确定性结果；不要把 UI 轨迹或 duration units 说成计算耗时。
+- **Proposal 过期：** 点击“库存过期”失败预览，解释 expiry 是提交门，再清除预览；公开 Reset/重跑恢复不是当前 P0 点击路径。
 - **按钮/状态与脚本不符：** 停止宣称该路径已实现，改为用设计稿讲预期流程，并记录为 UI/E2E 验收缺口。
 - **现场网络不可用：** 正常继续；默认 Demo 本来就应断网运行。
 
 ## 7. 演示验收、非目标与证据
 
-彩排时用秒表从点击“开始 5 分钟演示”计到固定结尾，目标 `5:00 ± 10 秒`；30 秒版目标 `0:30 ± 3 秒`。所有数字与 [PRD golden truth](PRD.md#4-黄金场景与真值) 一致，点击路径由目标提交上的 [E2E](EVALUATION.md#7-e2e-场景) 证明。脚本不授权接真实 OTA、执行预订或掩盖测试/界面缺口。
+彩排时从起始页结果钩子开始计时，到固定结尾不超过 `5:00`；若从点击“开始 5 分钟演示”才计时，只会更短。30 秒版目标 `0:30 ± 3 秒`。所有数字与 [PRD golden truth](PRD.md#4-黄金场景与真值) 一致，点击路径由目标提交上的 [E2E](EVALUATION.md#7-e2e-场景) 证明。公开 Replay 不进入主路径；脚本不授权接真实 OTA、执行预订或掩盖测试/界面缺口。

@@ -44,7 +44,7 @@ Dreaming 的产品差异不在于“总结得更好”，而在于：**系统能
 
 ### 直接接真实 LLM 与 OTA API
 
-更接近生产，但会引入密钥、费用、网络、CORS、供应商波动、动态库存和外部动作风险，降低演示复现性。P0 默认确定性；真实模型只通过用户主动启动的本地 sidecar，真实 OTA 则完全不接入。
+更接近生产，但会引入密钥、费用、网络、CORS、供应商波动、动态库存和外部动作风险，降低演示复现性。P0 固定使用确定性路径；SidecarAdapter 只作为可注入协议与合同测试边界，公开模式切换不属于 P0 UI。真实 OTA 完全不接入。
 
 ### 完整通用知识图谱
 
@@ -112,15 +112,15 @@ OTA 同时具备四类 Dreaming 难题：
 
 ## 9. 为什么证据链用抽屉
 
-Guided Demo 的主任务是理解故事，不应因为跳到独立证据页丢失当前方案、步骤和比较上下文。Evidence Drawer 在当前卡片上展开，使用 `Proposal → Scenario → Claim → EvidenceAnchor → SourceRef` 链；工程细节同样用 Drawer 渐进披露。
+Guided Demo 的主任务是理解故事，不应因为跳到独立证据页丢失当前方案、步骤和比较上下文。P0 Evidence Drawer 在当前卡片上展开，使用 `Proposal.evidenceRefs → Baseline Risk Claim → EvidenceAnchor → SourceRef`：它证明 V3 旧房型容量为 3、因此需要换房，不把该来源冒充为假设分支容量 4 的库存证明。Scenario 的 Hypothetical 指标留在方案卡；完整 Scenario/Hypothesis/Conflict 图谱属于领域模型与后续探索能力。
 
-验收不以“页面很多”为目标，而以两次交互内到达原始证据为目标。
+P0 验收不以“页面很多”为目标，而以从选中方案两次交互内到达这条基线风险原始证据为目标；不能把单条链扩写成“任一约束均已提供 UI 入口”。
 
 ## 10. 为什么 UI 动画与计算耗时分离
 
-真实确定性内核可能瞬间完成，如果直接切屏，观众看不懂流程；如果强制运行 5 秒，又会把戏剧化延迟冒充计算量。系统记录真实内核耗时，再用可跳过、支持 reduced motion 的 3–5 秒阶段回放表达过程。
+确定性内核可能瞬间完成，如果直接切屏，观众看不懂流程；如果强制等待，又会把戏剧化延迟冒充计算量。当前 P0 用可跳过、支持 reduced motion 的阶段轨迹表达过程；默认调度可即时完成，不承诺固定 3–5 秒动画。
 
-性能口径只测 kernel run，不含动画。界面同时显示“真实计算耗时”和“演示回放”，防止误导。
+每个 StageResult 记录 deterministic duration units，界面只把它解释为稳定工作量单位，不写成真实 wall-clock duration。性能若要测量，必须由独立基准对 `runDream` 采集 wall-clock telemetry，且不含 UI 轨迹；当前界面数字不能证明性能达标。
 
 ## 11. 为什么 Proposal / Review / Commit 和 CAS
 
@@ -136,7 +136,7 @@ Dream Run 与用户点击接受之间可能有新 Episode、库存过期或 plan
 - Dream Output Signature 表达冻结输入下的计算结果；Review 不应改变它。
 - Audit Signature 表达完整决定历史；Accept 和 Undo 都应推动它前进。
 
-有后继版本时不静默 Undo，是为了避免删除后继依赖。用户必须选择 cascade invalidate、从父版本分支或取消。
+有后继版本时不静默 Undo，是为了避免删除后继依赖。领域协议要求返回 resolution requirement；cascade invalidate 与从父版本分支是协议扩展。当前 P0 只展示被禁用的扩展选项并允许安全取消，不执行 cascade/branch。
 
 ## 13. 为什么明确“合成、未预订”
 
@@ -163,6 +163,8 @@ OTA 数字非常像真实报价。只在首页写一次警告不足，因为单�
 - PM 和工程能从同一界面分别理解用户价值与系统契约。
 
 失败包括：把模拟写成事实、把 candidate 自动晋升、把动画写成性能、把合成报价写成实时、把设计规格写成测试通过。
+
+当前 P0 可执行成功路径严格限于 Start、skip、choose、evidence、accept、confirm 与 Plan/Memory 两类 Undo。edit/reject/defer/delete、公开 Replay/Cancel/Reset、Sidecar switch、cascade/branch 是协议扩展；将其中任一项口述成已经可点击，同样属于 Demo 失败。
 
 ## 16. 接受标准、非目标与证据
 

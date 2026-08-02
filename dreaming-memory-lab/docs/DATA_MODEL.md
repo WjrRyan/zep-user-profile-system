@@ -56,6 +56,8 @@
 
 同时必须包含 `sourceRefId`、`quoteHash`、`normalizedValue`、`predicate`、`parserVersion`。验证器要重新取出内容并校验 hash、归一化值和谓词一致，不能只检查 ID 是否存在。
 
+当前 P0 Evidence Drawer 公开的可点击路径是 `Proposal.evidenceRefs → Baseline Risk Claim → EvidenceAnchor → SourceRef`。它用于证明 V3 基线风险；Scenario/Hypothesis/Conflict 仍存在于完整领域图谱，但不得据此声称 P0 抽屉已经展示所有中间对象或证明假设分支库存。
+
 ```mermaid
 erDiagram
     EPISODE }o--|| SOURCE_REF : points_to
@@ -135,7 +137,7 @@ Proposal 是“可审核的计划候选”，不是计划本身：
 | `earliestPremiseExpiry` | 最早刷新门槛 |
 | `validationSignature` | 绑定版本、计划签名、metrics、violations 与 Proposal |
 | `planDiff` | 可审阅且可生成 inverse 的 patch |
-| `evidenceRefs` | 证据入口 |
+| `evidenceRefs` | 证据入口；P0 打开其中的 Baseline Risk Claim → Anchor → Source |
 | 三维可信字段 | cognitive/source/time 分开展示 |
 | `reviewStatus/expiresAt` | 状态机与寿命 |
 | `idempotencyKey` | 并发/重复提交稳定性 |
@@ -156,11 +158,11 @@ Patch 只允许 add/replace/remove，路径必须经过 allowlist 与 prototype 
 - 初始状态：`needs_confirmation`；30 天后过期。
 - 当前 fixture 的 `counterEvidenceAnchors=[]`；schema 已为未来有合法来源的反例预留字段。
 
-在确认前，candidate Claim 不进入 LabProjection 的 active claims。确认、拒绝、稍后、过期、删除、Undo 都是独立 MemoryReviewAction。
+在确认前，candidate Claim 不进入 LabProjection 的 active claims。完整领域协议把确认、拒绝、稍后、过期、删除、Undo 建模为独立 MemoryReviewAction；当前 P0 Store/UI 只持久化并开放 confirm 与 undo，不把其余联合类型写成已接通界面。
 
 ## 10. ReviewAction 与状态机
 
-Plan actions：accept/edit/reject/defer；Memory actions：confirm/reject/defer/expire/delete；Undo 对两类目标分别建模。所有 ReviewAction 记录 actor、reason、occurredAt、idempotencyKey，以及 deterministic forward/inverse patch。
+完整领域协议定义 Plan actions：accept/edit/reject/defer；Memory actions：confirm/reject/defer/expire/delete；Undo 对两类目标分别建模。当前 P0 application persistence 与公开 UI 仅接通 `accept_plan`、`confirm_memory`、`undo_plan`、`undo_memory`。edit/reject/defer/delete 仍是协议扩展；类型存在不等于 action application、持久化和 UI 已完成。所有真正执行的 ReviewAction 都必须记录 actor、reason、occurredAt、idempotencyKey，以及 deterministic forward/inverse patch。
 
 ```mermaid
 stateDiagram-v2
@@ -182,6 +184,8 @@ stateDiagram-v2
     CF --> NC: independent undo
 ```
 
+上图描述完整状态机。当前 P0 只演示 `Ready → Accepted → Undone` 与 `NC → CF → NC` 两条路径；Rejected、Deferred、Expired、Deleted 不属于当前可点击验收。
+
 ## 11. Projection 与三签名
 
 `LabProjection` 聚合 fixture 输入、所有 Dream 派生对象、版本、两类 proposals、ReviewActions 与当前 active plan。它是可重新计算的本地读模型，不是可变真相源。
@@ -200,7 +204,7 @@ stateDiagram-v2
 - 每个 Claim/Conflict/Hypothesis/Proposal 的 Anchor 与 SourceRef 内容闭包有效。
 - 模拟 ID 无法进入 factual premise，过期前提无法进入 feasible Proposal。
 - Candidate Memory 未确认时不进入 active claims 或 ranking。
-- 同一基线上的并发 accept 结果确定一致；head 前进后的旧 Proposal 变 stale；重复 Undo 幂等；存在后继版本时必须返回显式 resolution。
+- 同一基线上的并发 accept 结果确定一致；head 前进后的旧 Proposal 变 stale；重复 Undo 幂等；存在后继版本时领域层必须返回显式 resolution。当前 P0 不执行 cascade/branch，只展示协议边界并允许安全取消。
 - 计划 Undo 恢复 content signature，审计 signature 继续前进。
 
 ## 13. 非目标与证据

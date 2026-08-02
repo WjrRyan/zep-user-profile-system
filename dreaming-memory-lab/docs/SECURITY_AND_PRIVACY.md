@@ -17,6 +17,8 @@
 4. 默认演示在断网环境仍完整工作，浏览器包和日志不含 API 密钥。
 5. sidecar 失败、数据竞态与恶意对象都以明确错误结束，不留下部分提交。
 
+当前 P0 的公开安全路径限于 Start/skip/choose/evidence/accept/confirm 与两类 Undo。公开 Replay/Cancel/Reset、Sidecar switch、edit/reject/defer/delete、cascade/branch 是协议扩展；安全设计描述这些语义时，不等于对应 UI 已接通。
+
 ## 2. 资产与信任边界
 
 | 资产 | 主要风险 | 保护方式 |
@@ -70,7 +72,7 @@ Loopback 不是天然可信；本项目只是把网络范围缩小，不证明�
 
 ## 5. Local sidecar 控制
 
-可选 `SidecarAdapter` 只允许：
+当前 P0 固定使用 Local Deterministic，没有公开 Sidecar 选择器。以下是可注入 `SidecarAdapter` 的协议与合同测试边界，不是 P0 可点击能力。可选 `SidecarAdapter` 只允许：
 
 - 字面 URL `http://127.0.0.1:<valid-port>`；拒绝 `localhost`、IPv6 别名、HTTPS/其他 scheme、URL credentials 与无效端口。
 - 应用显式注入 fetch、正 timeout、最长 512 字符且无 CR/LF 的 session token。
@@ -101,22 +103,22 @@ Loopback 不是天然可信；本项目只是把网络范围缩小，不证明�
 
 ### Temporary Trip
 
-“Temporary Trip / 不留记忆”是产品要求：会话结束不晋升长期偏好，临时 projection 可清理。它不影响必要的界面内即时约束校验。当前 Demo 是否提供完整 UI 控件须由 E2E 证明；本文不把设计要求写成已完成能力。
+“Temporary Trip / 不留记忆”是产品要求：会话结束不晋升长期偏好，临时 projection 可清理。它不影响必要的界面内即时约束校验。该公开控件不属于当前 P0；本文不把设计要求写成已完成功能。
 
 ## 7. 人类控制与高风险动作
 
 - Dream 只能产出 Proposal；用户未审核时 Plan/Memory 均不改变。
 - 计划接受与记忆确认使用两个 ReviewAction，分别 Undo。
-- 编辑 patch 后必须重新做确定性校验。
+- 完整协议要求编辑 patch 后重新做确定性校验；edit 不属于当前 P0 UI。
 - 预订、付款、改签、取消、签证、健康与安全相关行动永远需要显式人类确认；本 Demo 根本没有对应连接器。
 - 错误、过期和 stale 状态不提供“仍然提交”快捷方式。
 
 ## 8. 删除、撤销与保留语义
 
 - **Undo：** 追加 reversal，恢复派生状态，但保留审计历史。
-- **Delete Memory：** 使用户可用记忆失效并使依赖 projection/cache 失效；不应继续被检索。
+- **Delete Memory：** 协议扩展要求使用户可用记忆及依赖 projection/cache 失效，并禁止继续检索；当前 P0 UI 不提供 delete。
 - **Expire：** 到期后不可用于当前决策，不等于物理删除。
-- **Demo Reset：** 创建新的 demoSessionId 并清除本地临时 projection；不是生产数据删除证明。
+- **Demo Reset：** 领域/Store 保持固定 synthetic `demoSessionId` 与 storage key，递增 mutation epoch，并清除同一 fixture/session 的 projection 与持久化状态；公开 Reset 不属于当前 P0，也不是生产数据删除证明。
 - **生产法定记录：** 交易记录保留与个性化记忆删除必须分开处理；本项目没有真实交易。
 
 生产系统需要 tombstone、数据血缘删除、备份/日志策略、法定保留、DSAR 和可验证删除流程。本地 append-only audit 是演示审计语义，不应被误读为无限保留真实敏感数据的建议。
@@ -126,7 +128,7 @@ Loopback 不是天然可信；本项目只是把网络范围缩小，不证明�
 - 错误码可调试，但不得反射不可信 pointer token、模型 warning、异常 message 或原始敏感 payload。
 - 日志不得含 API key、sidecar token 或未脱敏 Source content。
 - Adapter failure 区分 retryable 与 non-retryable，但任何失败都不产生部分 Proposal/ReviewAction。
-- UI 保留上一个稳定 projection，并提供重试或显式切回 Local Deterministic；禁止悄悄混入 fallback 数据。
+- UI 必须保留上一个稳定 projection，禁止悄悄混入 fallback 数据。当前 P0 提供失败状态预览与“清除预览并保留可信投影”；真实重试或显式切回 Local Deterministic 属于协议扩展。
 
 ## 10. 安全验证清单
 
@@ -136,7 +138,7 @@ Loopback 不是天然可信；本项目只是把网络范围缩小，不证明�
 - Kernel：无 `Date.now/Math.random/network` 依赖；Freeze 拒绝 accessor/circular。
 - Simulator：`sim_` 隔离、硬约束不降权、危险 patch 拒绝。
 - Review：head/snapshot/premise/signature/idempotency 全重算；过期、篡改、并发失败关闭。
-- Memory：candidate 不晋升、不排名；确认/删除/过期/Undo 保留审计。
+- Memory：candidate 不晋升、不排名；P0 验证 confirm/undo；delete/expire 的审计与依赖失效属于协议测试扩展。
 - UI：合成、时效、未预订、失败原因和安全恢复动作可见。
 
 ## 11. 已知限制

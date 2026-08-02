@@ -35,13 +35,17 @@
 - Undo 恢复父版本 Plan Content Signature，同时保留新的 Audit Signature。
 - 产品与工程双视角使用同一批领域对象和签名。
 
+### 当前 P0 可执行边界
+
+当前 Guided Demo 的业务闭环只承诺：`Start Dream`、跳过阶段回放、选择方案、查看基线风险证据、接受 Plan V4 Draft、独立确认 Candidate Memory、撤销 Plan、撤销 Memory。开始导览、打开/关闭工程轨迹、进入审核等只是页面导航；失败卡片也只是只读安全状态预览，不增加领域动作。`edit/reject/defer/delete`、公开 Replay/Cancel/Reset、Sidecar 模式切换，以及后继版本的 cascade/branch 处理属于协议或领域扩展；它们不得被写成当前可点击闭环。领域内核、Store command 或类型中存在某项能力，也不等于公开 UI 已经提供并通过 E2E。
+
 ### Demo 指标
 
 | 指标 | 目标 | 证据方式 |
 |---|---:|---|
 | 黄金风险召回 | 3/3 | Golden test + UI 证据链 |
 | 可行方案 | 2，且硬冲突均为 0 | 模拟器断言 |
-| 输出确定性 | 相同快照/时钟/种子，签名一致 | 重放测试 |
+| 输出确定性 | 相同快照/时钟/种子，签名一致 | 领域重放测试；不依赖公开 Replay 按钮 |
 | Proposal 可追溯 | 100% | premise closure 与 EvidenceAnchor 校验 |
 | 原始证据可达 | 不超过 2 次交互 | E2E/可用性评审 |
 | 接受与 Undo | 分别不超过 3 次交互 | E2E |
@@ -94,7 +98,7 @@ Candidate Memory 为“家庭或长辈同行时，偏好低步行强度与下午
 ### 核心状态
 
 1. **Awake：** V3、Episodes、约束与 Trigger Card。
-2. **Running：** 真实内核运行 + 可跳过的 3–5 秒阶段回放；动画不能冒充计算耗时。
+2. **Running：** 确定性内核结果 + 可跳过的阶段轨迹；工程视角显示 deterministic duration units，不把它解释为 wall-clock duration 或性能数据。
 3. **Wake：** 3 个冲突、2 个可行方案、Candidate Memory、证据抽屉。
 4. **Review：** 比较 diff、时效、必要前提和签名，独立处理计划与记忆。
 5. **Accepted：** V4 Draft，明显标注“未预订”。
@@ -105,16 +109,16 @@ Candidate Memory 为“家庭或长辈同行时，偏好低步行强度与下午
 
 | ID | 需求 | 验收摘要 |
 |---|---|---|
-| FR-01 | 一键加载/重置固定东京 fixture，并显示合成数据警告 | 重置后 Plan Content Signature 等于基线 |
-| FR-02 | 展示 V3、事件、未处理 Episode、作用域与 Trigger Card；运行中冻结 watermark | 任一约束可追到来源 Episode；新事件只标记 `new_events_pending` |
-| FR-03 | 启动、观察、取消、重放 Dream Run；产品 4 阶段、工程 11 阶段 | 同一 manifest 重放的 Dream Output Signature 一致 |
+| FR-01 | P0 自动加载固定东京 fixture 并显示合成数据警告；公开 Reset 为协议扩展 | 领域 reset 后 Plan Content Signature 等于基线；不据此宣称 P0 有 Reset 按钮 |
+| FR-02 | 展示 V3、事件、未处理 Episode、作用域与 Trigger Card；运行中冻结 watermark；P0 方案卡可打开基线风险证据 | `Proposal.evidenceRefs → Baseline Risk Claim → EvidenceAnchor → SourceRef` 可达；新事件只标记 `new_events_pending` |
+| FR-03 | P0 支持启动、观察和跳过阶段轨迹；公开 Cancel/Replay 为协议扩展 | 领域测试验证同一 manifest 的 Dream Output Signature 一致；Replay 不进入 P0 主路径 |
 | FR-04 | 审计容量、预算、步行、楼梯、营业与时间状态 | 3 个黄金冲突全部发现且证据完整 |
 | FR-05 | 只读沙盒应用 patches，先硬约束淘汰再稳定排序 | 2 个可行分支；`sim_` 不能进入事实命名空间 |
 | FR-06 | Wake Report 区分新事实、过期信息、推断、模拟与待确认记忆 | 非技术评审者能解释 Dreaming 与摘要差异 |
-| FR-07 | accept/edit/reject/later；CAS 原子提交；记忆单独确认 | 未审核 Proposal 不修改 Plan 或长期记忆 |
-| FR-08 | 版本、签名、确定性 inverse patch、幂等 Undo | 恢复父内容签名，Audit Signature 必须变化 |
+| FR-07 | P0 支持 accept 与独立 memory confirm；edit/reject/defer 为协议扩展 | 未审核 Proposal 不修改 Plan 或长期记忆；扩展按钮不得制造假成功 |
+| FR-08 | P0 支持 Plan/Memory 两类独立 Undo；版本、签名、确定性 inverse patch 与幂等语义由领域层约束 | 恢复父内容签名，Audit Signature 必须变化；cascade/branch 不进入 P0 主路径 |
 | FR-09 | 本地研究与评测中心 | 断网仍能浏览摘要和引用元数据 |
-| FR-10 | Local Deterministic / Local Sidecar 显式切换 | sidecar 失败保留状态，不静默混合结果 |
+| FR-10 | P0 固定使用 Local Deterministic；SidecarAdapter 是注入契约，公开模式切换为协议扩展 | sidecar 合同测试验证失败关闭；不宣称 P0 有模式选择器 |
 
 ## 7. 审核、提交与撤销规则
 
@@ -123,15 +127,15 @@ Candidate Memory 为“家庭或长辈同行时，偏好低步行强度与下午
 - 任一动态必要前提 stale/expired 时，只能 `needs_refresh` 或 `planning_only`，不能 accept。
 - 成功接受创建 `plan_version_tokyo_v4_draft`；不会生成订单或网络请求。
 - 无后继版本时，Undo 追加 reversal 并返回父版本；重复 Undo 返回同一结果。
-- 存在后继版本时，不允许静默回退，必须在 cascade invalidate、从父版本分支、取消之间显式选择。
+- 存在后继版本时，领域协议不允许静默回退，并返回 resolution requirement。cascade invalidate 与从父版本分支属于协议扩展；当前 P0 只展示该边界并保留安全取消，不执行前两项。
 - Plan Review 与 Memory Review 是两条独立状态机，分别接受和分别撤销。
 
 ## 8. Candidate Memory 产品政策
 
 - LLM 或规则生成的推断首先进入 `candidate` 隔离区，不能伪装为 declared/observed。
-- 必须展示 supporting/counter evidence、作用域、置信度、允许用途、过期时间和推断文案。
+- 目标 UI 必须展示 supporting/counter evidence、作用域、置信度、允许用途、过期时间和推断文案；`confidence=0.7` 是否在目标构建可见，必须由该构建的 UI/E2E 验证，不能由本 PRD 预先宣称。
 - `needs_confirmation` 状态只允许解释和个性化预览；在本 Demo 中，即使独立确认后也仍只允许 `personalization` / `narration`，永久禁止进入 `constraint` / `planning` / `ranking`。
-- 用户可以确认、拒绝、稍后、删除和撤销确认；每个动作都形成审计事件。
+- 当前 P0 可点击动作只有确认与撤销确认，并与 Plan Review 独立。拒绝、稍后、删除及其审计语义属于 MemoryReviewAction 协议扩展。
 - 行为线索不能静默覆盖用户明确声明，同行者健康与无障碍信息默认限定于当前旅行。
 
 ## 9. 失败与降级
@@ -139,7 +143,7 @@ Candidate Memory 为“家庭或长辈同行时，偏好低步行强度与下午
 - Adapter 超时、无效 JSON、超大响应、非法证据或未授权字段：运行失败关闭，保留上一个稳定 projection。
 - 运行期间输入变化：当前 Run 使用冻结快照完成并标记 `new_events_pending`，随后提示按新 watermark 重跑。
 - Proposal 过期或 plan head 已变化：标为 stale，要求重算或显式 rebase，不能强制提交。
-- 取消运行：不生成部分 Dream 输出或 ReviewAction。
+- 取消运行的领域语义是不生成部分 Dream 输出或 ReviewAction；公开 Cancel 控件不属于当前 P0。
 - 无网络：Local Deterministic 仍可完成演示；研究外链不参与运行。
 
 ## 10. 上线前验收
