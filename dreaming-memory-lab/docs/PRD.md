@@ -1,12 +1,12 @@
 # OTA Dreaming Memory Lab 产品需求文档
 
-> **Status:** 批准版产品定义；实现与视觉完成度必须由当前代码和验证产物单独证明。  
-> **Audience:** AI 产品经理/团队、Agent 记忆团队、技术研发、评测、安全与 Demo 讲解者。  
-> **Source of truth:** [批准版设计规格](../../docs/superpowers/specs/2026-08-01-ota-dreaming-memory-lab-design.md) · [实施计划](../../docs/superpowers/plans/2026-08-01-ota-dreaming-memory-lab.md)  
-> **Scope:** 本地、离线、单用户的 OTA Travel Agent Dreaming 教学与评审 Demo。  
-> **Decisions:** 采用“可审核的离线综合与受控模拟”，计划 Proposal 与记忆 Proposal 分开审核；默认 Local Deterministic。  
-> **Acceptance criteria:** 黄金场景发现 3 个风险、形成 2 个零硬冲突分支、0 次外部操作；接受与 Undo 满足签名和版本契约。  
-> **Non-goals:** 实时 OTA 连接、自动交易、开放域聊天、生产多租户与将推断静默晋升为长期记忆。  
+> **Status:** 批准版产品定义；实现与视觉完成度必须由当前代码和验证产物单独证明。<br>
+> **Audience:** AI 产品经理/团队、Agent 记忆团队、技术研发、评测、安全与 Demo 讲解者。<br>
+> **Source of truth:** [批准版设计规格](../../docs/superpowers/specs/2026-08-01-ota-dreaming-memory-lab-design.md) · [实施计划](../../docs/superpowers/plans/2026-08-01-ota-dreaming-memory-lab.md)<br>
+> **Scope:** 本地、离线、单用户的 OTA Travel Agent Dreaming 教学与评审 Demo。<br>
+> **Decisions:** 采用“可审核的离线综合与受控模拟”，计划 Proposal 与记忆 Proposal 分开审核；默认 Local Deterministic。<br>
+> **Acceptance criteria:** 黄金场景发现 3 个风险、形成 2 个零硬冲突分支、0 次外部操作；接受与 Undo 满足签名和版本契约。<br>
+> **Non-goals:** 实时 OTA 连接、自动交易、开放域聊天、生产多租户与将推断静默晋升为长期记忆。<br>
 > **Evidence/links:** [数据模型](DATA_MODEL.md) · [架构](ARCHITECTURE.md) · [评测](EVALUATION.md) · [安全](SECURITY_AND_PRIVACY.md)
 
 ## 1. 产品摘要

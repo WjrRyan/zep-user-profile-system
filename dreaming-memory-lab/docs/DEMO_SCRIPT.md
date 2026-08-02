@@ -1,12 +1,12 @@
 # OTA Dreaming Memory Lab 演示脚本
 
-> **Status:** 固定讲解脚本与点击路径；只有 UI/E2E 实际提供对应控件后，才能作为可执行演示证据。  
-> **Audience:** AI 产品经理、团队负责人、售前/内部分享者、技术讲解者与评审者。  
-> **Source of truth:** [批准版设计规格](../../docs/superpowers/specs/2026-08-01-ota-dreaming-memory-lab-design.md) · [实施计划](../../docs/superpowers/plans/2026-08-01-ota-dreaming-memory-lab.md)  
-> **Scope:** 一个精确 5 分钟 Guided Demo、一个 30 秒电梯版、演示前检查、失败恢复与问答要点。  
-> **Decisions:** 先讲结果差异，再展示输入、计算、证据、审核和 Undo；全程强调合成/未预订；产品与工程共用同一 run。  
-> **Acceptance criteria:** 5:00 内完成 5 步主故事；30 秒版说清价值与边界；数字、对象计数、签名和动作均与 golden oracle 一致。  
-> **Non-goals:** 现场接真实 LLM/OTA、即兴改变 fixture、把动画冒充性能、演示自动预订。  
+> **Status:** 固定讲解脚本与点击路径；只有 UI/E2E 实际提供对应控件后，才能作为可执行演示证据。<br>
+> **Audience:** AI 产品经理、团队负责人、售前/内部分享者、技术讲解者与评审者。<br>
+> **Source of truth:** [批准版设计规格](../../docs/superpowers/specs/2026-08-01-ota-dreaming-memory-lab-design.md) · [实施计划](../../docs/superpowers/plans/2026-08-01-ota-dreaming-memory-lab.md)<br>
+> **Scope:** 一个精确 5 分钟 Guided Demo、一个 30 秒电梯版、演示前检查、失败恢复与问答要点。<br>
+> **Decisions:** 先讲结果差异，再展示输入、计算、证据、审核和 Undo；全程强调合成/未预订；产品与工程共用同一 run。<br>
+> **Acceptance criteria:** 5:00 内完成 5 步主故事；30 秒版说清价值与边界；数字、对象计数、签名和动作均与 golden oracle 一致。<br>
+> **Non-goals:** 现场接真实 LLM/OTA、即兴改变 fixture、把动画冒充性能、演示自动预订。<br>
 > **Evidence/links:** [PRD](PRD.md) · [评测](EVALUATION.md) · [架构](ARCHITECTURE.md) · [安全](SECURITY_AND_PRIVACY.md)
 
 ## 1. 演示前 2 分钟检查
@@ -118,22 +118,22 @@
 
 ## 5. 常见问答
 
-**Q：这和摘要有什么不同？**  
+**Q：这和摘要有什么不同？**<br>
 A：摘要复述事件；这里把事件转为带时间和来源的事实/约束，检查旧计划，模拟分支，再经过人工审核和版本提交。
 
-**Q：方案是 LLM 算的吗？**  
+**Q：方案是 LLM 算的吗？**<br>
 A：P0 的金额、步行、容量、营业和硬约束由本地确定性内核计算。可选 LLM 只提议受限软候选，不能改变这些真值。
 
-**Q：为什么没有自动预订？**  
+**Q：为什么没有自动预订？**<br>
 A：Dreaming 是后台推演，不应扩大行动权限。动态库存还可能过期，因此 Demo 明确停在 Draft。
 
-**Q：长期记忆会不会越记越错？**  
+**Q：长期记忆会不会越记越错？**<br>
 A：推断先进入 Candidate Memory，显示证据、作用域、用途和过期时间；确认后才晋升，删除/撤销会使依赖失效。
 
-**Q：Dreaming 是行业标准吗？**  
+**Q：Dreaming 是行业标准吗？**<br>
 A：不是。它是多家产品对不同后台综合机制使用的共同隐喻；本项目阶段和 schema 是自己的可审计实现。
 
-**Q：为什么当前候选没有反例？**  
+**Q：为什么当前候选没有反例？**<br>
 A：schema 支持 counter evidence，但当前黄金 fixture 没有来源闭包完整的商务独行 Episode，因此运行时如实为 0，不伪造证据。
 
 ## 6. 故障恢复脚本

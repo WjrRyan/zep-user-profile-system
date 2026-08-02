@@ -1,12 +1,12 @@
 # OTA Dreaming Memory Lab 设计思考与取舍
 
-> **Status:** 批准决策记录；用于解释“为什么这样做”，不是测试通过声明。  
-> **Audience:** AI 产品经理、产品/设计负责人、架构、安全、评测与研发团队。  
-> **Source of truth:** [批准版设计规格](../../docs/superpowers/specs/2026-08-01-ota-dreaming-memory-lab-design.md) · [实施计划](../../docs/superpowers/plans/2026-08-01-ota-dreaming-memory-lab.md)  
-> **Scope:** 路线选择、产品隐喻、确定性/LLM 分工、交互、证据、时效、记忆晋升、提交与撤销。  
-> **Decisions:** 采用用户批准的路线 B——证据图谱 + 确定性分支模拟器 + 醒来报告；多 Agent 世界模型不进入 P0。  
-> **Acceptance criteria:** 每项关键选择有用户价值、风险和可验证门槛；没有用“模型很聪明”替代系统契约。  
-> **Non-goals:** 证明人类梦境机制、模型意识、真实 OTA 交易能力或某厂商路线优越。  
+> **Status:** 批准决策记录；用于解释“为什么这样做”，不是测试通过声明。<br>
+> **Audience:** AI 产品经理、产品/设计负责人、架构、安全、评测与研发团队。<br>
+> **Source of truth:** [批准版设计规格](../../docs/superpowers/specs/2026-08-01-ota-dreaming-memory-lab-design.md) · [实施计划](../../docs/superpowers/plans/2026-08-01-ota-dreaming-memory-lab.md)<br>
+> **Scope:** 路线选择、产品隐喻、确定性/LLM 分工、交互、证据、时效、记忆晋升、提交与撤销。<br>
+> **Decisions:** 采用用户批准的路线 B——证据图谱 + 确定性分支模拟器 + 醒来报告；多 Agent 世界模型不进入 P0。<br>
+> **Acceptance criteria:** 每项关键选择有用户价值、风险和可验证门槛；没有用“模型很聪明”替代系统契约。<br>
+> **Non-goals:** 证明人类梦境机制、模型意识、真实 OTA 交易能力或某厂商路线优越。<br>
 > **Evidence/links:** [研究](RESEARCH.md) · [PRD](PRD.md) · [架构](ARCHITECTURE.md) · [安全](SECURITY_AND_PRIVACY.md)
 
 ## 1. 核心命题

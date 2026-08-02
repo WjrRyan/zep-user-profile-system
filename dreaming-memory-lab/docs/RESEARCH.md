@@ -1,12 +1,12 @@
 # Dreaming 记忆系统行业与学术调研
 
-> **Status:** 研究快照，来源于 2026-08-01 访问的一级资料；厂商能力与页面可能快速变化，公开发布前应重新核链。  
-> **Audience:** AI 产品经理、记忆/Agent 研发、评测、安全与战略团队。  
-> **Source of truth:** [批准版设计规格](../../docs/superpowers/specs/2026-08-01-ota-dreaming-memory-lab-design.md) · [实施计划](../../docs/superpowers/plans/2026-08-01-ota-dreaming-memory-lab.md)  
-> **Scope:** “Dreaming”及相邻的后台记忆整合、离线计算、时序记忆、OTA Agent 产品信号与评测方法。  
-> **Decisions:** 将资料严格分为官方事实、产品推断、学术类比和未验证前沿；不把相同术语当作相同协议。  
-> **Acceptance criteria:** 每项关键结论可定位到直接一级 URL；推断和类比均显式标注；没有把厂商营销声明写成独立实证。  
-> **Non-goals:** 厂商采购排名、法律意见、神经科学意识论、对未公开系统的逆向猜测。  
+> **Status:** 研究快照，来源于 2026-08-01 访问的一级资料；厂商能力与页面可能快速变化，公开发布前应重新核链。<br>
+> **Audience:** AI 产品经理、记忆/Agent 研发、评测、安全与战略团队。<br>
+> **Source of truth:** [批准版设计规格](../../docs/superpowers/specs/2026-08-01-ota-dreaming-memory-lab-design.md) · [实施计划](../../docs/superpowers/plans/2026-08-01-ota-dreaming-memory-lab.md)<br>
+> **Scope:** “Dreaming”及相邻的后台记忆整合、离线计算、时序记忆、OTA Agent 产品信号与评测方法。<br>
+> **Decisions:** 将资料严格分为官方事实、产品推断、学术类比和未验证前沿；不把相同术语当作相同协议。<br>
+> **Acceptance criteria:** 每项关键结论可定位到直接一级 URL；推断和类比均显式标注；没有把厂商营销声明写成独立实证。<br>
+> **Non-goals:** 厂商采购排名、法律意见、神经科学意识论、对未公开系统的逆向猜测。<br>
 > **Evidence/links:** 本文末尾的直接来源；产品化映射见 [DESIGN_RATIONALE.md](DESIGN_RATIONALE.md)，技术实现见 [ARCHITECTURE.md](ARCHITECTURE.md)。
 
 ## 1. 结论先行

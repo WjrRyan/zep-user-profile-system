@@ -1,12 +1,12 @@
 # OTA Dreaming Memory Lab 系统架构
 
-> **Status:** 架构基线；领域内核契约以当前 TypeScript 源码与测试为实现证据，UI/E2E 以验证产物为证据。  
-> **Audience:** 前端、Agent/记忆平台、测试、架构、安全与技术 PM。  
-> **Source of truth:** [批准版设计规格](../../docs/superpowers/specs/2026-08-01-ota-dreaming-memory-lab-design.md) · [实施计划](../../docs/superpowers/plans/2026-08-01-ota-dreaming-memory-lab.md)  
-> **Scope:** 浏览器本地 Demo 的分层、Dream 管线、确定性、并发、提交、撤销与可选 sidecar 边界。  
-> **Decisions:** React/Vite + 纯 TypeScript 领域内核；默认离线；确定性硬事实与可选生成候选分离；append-only 审核。  
-> **Acceptance criteria:** 同 manifest 可复现；模拟不能污染事实；过期/CAS/签名失败关闭；接受只创建 Draft；Undo 内容回退而审计前进。  
-> **Non-goals:** 生产分布式调度、真实 OTA API、云端数据库、多租户 IAM、通用 Agent 编排。  
+> **Status:** 架构基线；领域内核契约以当前 TypeScript 源码与测试为实现证据，UI/E2E 以验证产物为证据。<br>
+> **Audience:** 前端、Agent/记忆平台、测试、架构、安全与技术 PM。<br>
+> **Source of truth:** [批准版设计规格](../../docs/superpowers/specs/2026-08-01-ota-dreaming-memory-lab-design.md) · [实施计划](../../docs/superpowers/plans/2026-08-01-ota-dreaming-memory-lab.md)<br>
+> **Scope:** 浏览器本地 Demo 的分层、Dream 管线、确定性、并发、提交、撤销与可选 sidecar 边界。<br>
+> **Decisions:** React/Vite + 纯 TypeScript 领域内核；默认离线；确定性硬事实与可选生成候选分离；append-only 审核。<br>
+> **Acceptance criteria:** 同 manifest 可复现；模拟不能污染事实；过期/CAS/签名失败关闭；接受只创建 Draft；Undo 内容回退而审计前进。<br>
+> **Non-goals:** 生产分布式调度、真实 OTA API、云端数据库、多租户 IAM、通用 Agent 编排。<br>
 > **Evidence/links:** [数据模型](DATA_MODEL.md) · [LLM Adapter](LLM_ADAPTER.md) · [安全](SECURITY_AND_PRIVACY.md) · [评测](EVALUATION.md)
 
 ## 1. 架构目标

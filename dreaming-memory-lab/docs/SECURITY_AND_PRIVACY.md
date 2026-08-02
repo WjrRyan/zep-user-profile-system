@@ -1,12 +1,12 @@
 # OTA Dreaming Memory Lab 安全与隐私设计
 
-> **Status:** Demo 威胁模型与产品控制基线；不是生产安全认证或法律意见。  
-> **Audience:** 安全、隐私、Agent 平台、前后端、产品、评测与合规协作团队。  
-> **Source of truth:** [批准版设计规格](../../docs/superpowers/specs/2026-08-01-ota-dreaming-memory-lab-design.md) · [实施计划](../../docs/superpowers/plans/2026-08-01-ota-dreaming-memory-lab.md)  
-> **Scope:** 本地浏览器应用、合成 fixture、Dream sandbox、可选 `127.0.0.1` sidecar、记忆/计划审核与演示数据生命周期。  
-> **Decisions:** 默认离线和零外部写；最小权限 sidecar；硬事实确定性；Candidate Memory 隔离；CAS/签名/审计；同行者信息 trip-scoped。  
-> **Acceptance criteria:** 默认运行无网络；未授权生成内容不能成为事实/计划/长期记忆；过期/篡改/竞态失败关闭；删除语义不误导。  
-> **Non-goals:** 生产级 IAM、端到端加密、恶意操作系统防御、真实用户数据 DPIA、法定保留实施、支付安全。  
+> **Status:** Demo 威胁模型与产品控制基线；不是生产安全认证或法律意见。<br>
+> **Audience:** 安全、隐私、Agent 平台、前后端、产品、评测与合规协作团队。<br>
+> **Source of truth:** [批准版设计规格](../../docs/superpowers/specs/2026-08-01-ota-dreaming-memory-lab-design.md) · [实施计划](../../docs/superpowers/plans/2026-08-01-ota-dreaming-memory-lab.md)<br>
+> **Scope:** 本地浏览器应用、合成 fixture、Dream sandbox、可选 `127.0.0.1` sidecar、记忆/计划审核与演示数据生命周期。<br>
+> **Decisions:** 默认离线和零外部写；最小权限 sidecar；硬事实确定性；Candidate Memory 隔离；CAS/签名/审计；同行者信息 trip-scoped。<br>
+> **Acceptance criteria:** 默认运行无网络；未授权生成内容不能成为事实/计划/长期记忆；过期/篡改/竞态失败关闭；删除语义不误导。<br>
+> **Non-goals:** 生产级 IAM、端到端加密、恶意操作系统防御、真实用户数据 DPIA、法定保留实施、支付安全。<br>
 > **Evidence/links:** [架构](ARCHITECTURE.md) · [数据模型](DATA_MODEL.md) · [LLM Adapter](LLM_ADAPTER.md) · [评测](EVALUATION.md)
 
 ## 1. 安全目标

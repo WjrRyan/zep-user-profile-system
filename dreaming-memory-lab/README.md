@@ -1,12 +1,12 @@
 # OTA Dreaming Memory Lab
 
-> **Status:** 可运行项目骨架与确定性领域内核已落地；界面、E2E 与截图是否达标，以本机执行 `npm run verify` 和 `artifacts/` 中的验证产物为准。  
-> **Audience:** AI 产品经理、Agent/记忆系统团队、前端与平台研发、评测与安全团队。  
-> **Source of truth:** [批准版设计规格](../docs/superpowers/specs/2026-08-01-ota-dreaming-memory-lab-design.md) · [实施计划](../docs/superpowers/plans/2026-08-01-ota-dreaming-memory-lab.md)  
-> **Scope:** 用一个上海到东京的固定 OTA 场景，演示“离线整合记忆—发现旧计划冲突—模拟安全分支—人工审核—版本撤销”的完整闭环。  
-> **Decisions:** 默认只运行本地确定性内核；可选 LLM 只能通过 `127.0.0.1` sidecar 提议受限候选，不能改写硬事实或直接提交。  
-> **Acceptance criteria:** 黄金输入稳定产生 `9 → 12 → 3 → 3 → 2 → 2`；接受只生成 V4 Draft；Undo 恢复 V3 Plan Content Signature 且 Audit Signature 继续变化。  
-> **Non-goals:** 实时库存、真实价格、自动预订、付款、改签、取消、外部通知与生产权限系统。  
+> **Status:** 可运行项目骨架与确定性领域内核已落地；界面、E2E 与截图是否达标，以本机执行 `npm run verify` 和 `artifacts/` 中的验证产物为准。<br>
+> **Audience:** AI 产品经理、Agent/记忆系统团队、前端与平台研发、评测与安全团队。<br>
+> **Source of truth:** [批准版设计规格](../docs/superpowers/specs/2026-08-01-ota-dreaming-memory-lab-design.md) · [实施计划](../docs/superpowers/plans/2026-08-01-ota-dreaming-memory-lab.md)<br>
+> **Scope:** 用一个上海到东京的固定 OTA 场景，演示“离线整合记忆—发现旧计划冲突—模拟安全分支—人工审核—版本撤销”的完整闭环。<br>
+> **Decisions:** 默认只运行本地确定性内核；可选 LLM 只能通过 `127.0.0.1` sidecar 提议受限候选，不能改写硬事实或直接提交。<br>
+> **Acceptance criteria:** 黄金输入稳定产生 `9 → 12 → 3 → 3 → 2 → 2`；接受只生成 V4 Draft；Undo 恢复 V3 Plan Content Signature 且 Audit Signature 继续变化。<br>
+> **Non-goals:** 实时库存、真实价格、自动预订、付款、改签、取消、外部通知与生产权限系统。<br>
 > **Evidence/links:** [PRD](docs/PRD.md) · [研究](docs/RESEARCH.md) · [架构](docs/ARCHITECTURE.md) · [评测](docs/EVALUATION.md)
 
 这是一个“可审计的 Dreaming”产品与工程 Demo，不是聊天摘要。系统冻结当前计划、事件、库存与时钟，重放证据，解决冲突，在无外部写权限的沙盒中模拟候选方案；只有用户明确审核后，才会生成新的本地计划草案。

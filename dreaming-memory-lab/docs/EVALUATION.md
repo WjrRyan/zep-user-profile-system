@@ -1,12 +1,12 @@
 # OTA Dreaming Memory Lab 测试与评测方案
 
-> **Status:** 可执行验证规范；仓库中的测试文件代表覆盖意图，只有目标提交上实际命令退出码和产物才能证明通过。  
-> **Audience:** QA、研发、AI 评测、安全、产品验收与 Demo 负责人。  
-> **Source of truth:** [批准版设计规格](../../docs/superpowers/specs/2026-08-01-ota-dreaming-memory-lab-design.md) · [实施计划](../../docs/superpowers/plans/2026-08-01-ota-dreaming-memory-lab.md)  
-> **Scope:** 单元、golden、性质/不变量、Adapter contract、E2E、离线、视觉、可用性、性能与发布门禁。  
-> **Decisions:** 数字真值由确定性 oracle 判定；生成输出做 schema/provenance/权限评测；UI 用离线 E2E 与截图证明；性能排除动画。  
-> **Acceptance criteria:** `npm run verify` 成功，黄金真值和安全不变量全部成立，并完成人工视觉/理解性评审。  
-> **Non-goals:** 以一个主观 LLM 分数替代业务规则；把本机 Demo 结果外推为生产 SLA；以截图存在替代人工审查。  
+> **Status:** 可执行验证规范；仓库中的测试文件代表覆盖意图，只有目标提交上实际命令退出码和产物才能证明通过。<br>
+> **Audience:** QA、研发、AI 评测、安全、产品验收与 Demo 负责人。<br>
+> **Source of truth:** [批准版设计规格](../../docs/superpowers/specs/2026-08-01-ota-dreaming-memory-lab-design.md) · [实施计划](../../docs/superpowers/plans/2026-08-01-ota-dreaming-memory-lab.md)<br>
+> **Scope:** 单元、golden、性质/不变量、Adapter contract、E2E、离线、视觉、可用性、性能与发布门禁。<br>
+> **Decisions:** 数字真值由确定性 oracle 判定；生成输出做 schema/provenance/权限评测；UI 用离线 E2E 与截图证明；性能排除动画。<br>
+> **Acceptance criteria:** `npm run verify` 成功，黄金真值和安全不变量全部成立，并完成人工视觉/理解性评审。<br>
+> **Non-goals:** 以一个主观 LLM 分数替代业务规则；把本机 Demo 结果外推为生产 SLA；以截图存在替代人工审查。<br>
 > **Evidence/links:** [PRD](PRD.md) · [架构](ARCHITECTURE.md) · [数据模型](DATA_MODEL.md) · [安全](SECURITY_AND_PRIVACY.md)
 
 ## 1. 评测原则

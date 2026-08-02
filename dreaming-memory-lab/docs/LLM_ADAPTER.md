@@ -1,12 +1,12 @@
 # OTA Dreaming Memory Lab LLM Adapter 契约
 
-> **Status:** 当前 TypeScript Adapter/sidecar 边界说明；项目不包含 sidecar 服务端或远程模型配置。  
-> **Audience:** LLM 平台、Agent 工程、前端、安全、评测与集成团队。  
-> **Source of truth:** [批准版设计规格](../../docs/superpowers/specs/2026-08-01-ota-dreaming-memory-lab-design.md) · [实施计划](../../docs/superpowers/plans/2026-08-01-ota-dreaming-memory-lab.md)  
-> **Scope:** `DreamingAdapter` 三个操作、Local Deterministic 与 Local Sidecar 能力、wire envelope、数据最小化、验证和错误语义。  
-> **Decisions:** 默认确定性；sidecar 只接受 literal loopback HTTP、用户会话 token、严格 schema 和软候选；禁止静默 fallback。  
-> **Acceptance criteria:** 配置、请求、响应、policy、grounding、bytes、timeout、narration 和 hard-fact gates 全部可由 contract tests 验证。  
-> **Non-goals:** 通用 OpenAI-compatible API、浏览器直连云模型、sidecar 部署教程、模型路由、真实 OTA tool calling、模型持有提交权。  
+> **Status:** 当前 TypeScript Adapter/sidecar 边界说明；项目不包含 sidecar 服务端或远程模型配置。<br>
+> **Audience:** LLM 平台、Agent 工程、前端、安全、评测与集成团队。<br>
+> **Source of truth:** [批准版设计规格](../../docs/superpowers/specs/2026-08-01-ota-dreaming-memory-lab-design.md) · [实施计划](../../docs/superpowers/plans/2026-08-01-ota-dreaming-memory-lab.md)<br>
+> **Scope:** `DreamingAdapter` 三个操作、Local Deterministic 与 Local Sidecar 能力、wire envelope、数据最小化、验证和错误语义。<br>
+> **Decisions:** 默认确定性；sidecar 只接受 literal loopback HTTP、用户会话 token、严格 schema 和软候选；禁止静默 fallback。<br>
+> **Acceptance criteria:** 配置、请求、响应、policy、grounding、bytes、timeout、narration 和 hard-fact gates 全部可由 contract tests 验证。<br>
+> **Non-goals:** 通用 OpenAI-compatible API、浏览器直连云模型、sidecar 部署教程、模型路由、真实 OTA tool calling、模型持有提交权。<br>
 > **Evidence/links:** [架构](ARCHITECTURE.md) · [安全](SECURITY_AND_PRIVACY.md) · [评测](EVALUATION.md) · `src/adapters/`。
 
 ## 1. 角色与能力边界

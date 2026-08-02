@@ -1,12 +1,12 @@
 # OTA Dreaming Memory Lab 数据模型
 
-> **Status:** 领域模型说明；字段和联合类型以 `src/domain/types.ts` 为当前实现契约。  
-> **Audience:** 领域建模、前后端、Agent/记忆平台、测试、数据与安全团队。  
-> **Source of truth:** [批准版设计规格](../../docs/superpowers/specs/2026-08-01-ota-dreaming-memory-lab-design.md) · [实施计划](../../docs/superpowers/plans/2026-08-01-ota-dreaming-memory-lab.md)  
-> **Scope:** 事件、来源、证据、事实、约束、库存、计划、Dream 派生对象、Proposal、Review 与 projection。  
-> **Decisions:** 稳定 ID 命名空间；证据锚点内容校验；事实/模拟分仓；Candidate Memory 隔离；三签名与 append-only review。  
-> **Acceptance criteria:** 每个派生结论有合法 provenance；`sim_` 不能成为事实前提；Proposal 前提闭包、时效、签名和幂等字段完整。  
-> **Non-goals:** 通用知识图谱 schema、生产数据库 DDL、跨租户身份模型、真实订单与支付对象。  
+> **Status:** 领域模型说明；字段和联合类型以 `src/domain/types.ts` 为当前实现契约。<br>
+> **Audience:** 领域建模、前后端、Agent/记忆平台、测试、数据与安全团队。<br>
+> **Source of truth:** [批准版设计规格](../../docs/superpowers/specs/2026-08-01-ota-dreaming-memory-lab-design.md) · [实施计划](../../docs/superpowers/plans/2026-08-01-ota-dreaming-memory-lab.md)<br>
+> **Scope:** 事件、来源、证据、事实、约束、库存、计划、Dream 派生对象、Proposal、Review 与 projection。<br>
+> **Decisions:** 稳定 ID 命名空间；证据锚点内容校验；事实/模拟分仓；Candidate Memory 隔离；三签名与 append-only review。<br>
+> **Acceptance criteria:** 每个派生结论有合法 provenance；`sim_` 不能成为事实前提；Proposal 前提闭包、时效、签名和幂等字段完整。<br>
+> **Non-goals:** 通用知识图谱 schema、生产数据库 DDL、跨租户身份模型、真实订单与支付对象。<br>
 > **Evidence/links:** [架构](ARCHITECTURE.md) · [评测](EVALUATION.md) · [安全](SECURITY_AND_PRIVACY.md) · `src/domain/types.ts`。
 
 ## 1. 建模原则
