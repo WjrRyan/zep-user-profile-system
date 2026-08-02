@@ -1,11 +1,16 @@
 import type { ReactNode } from "react";
 
-import type { LabPerspective, LabRoute } from "../state/labStore";
+import type {
+  LabPerspective,
+  LabPhase,
+  LabRoute,
+} from "../state/labStore";
 import { StatusBadge } from "./StatusBadge";
 
 interface AppShellProps {
   route: LabRoute;
   perspective: LabPerspective;
+  phase: LabPhase;
   onRouteChange: (route: LabRoute) => void;
   onPerspectiveChange: (perspective: LabPerspective) => void;
   children: ReactNode;
@@ -20,12 +25,18 @@ const routeLabels: ReadonlyArray<{ id: LabRoute; label: string }> = [
 export function AppShell({
   route,
   perspective,
+  phase,
   onRouteChange,
   onPerspectiveChange,
   children,
 }: AppShellProps) {
   return (
-    <div className="app-shell" data-route={route} data-perspective={perspective}>
+    <div
+      className="app-shell"
+      data-route={route}
+      data-perspective={perspective}
+      data-phase={phase}
+    >
       <a className="skip-link" href="#main-content">
         跳到主要内容
       </a>

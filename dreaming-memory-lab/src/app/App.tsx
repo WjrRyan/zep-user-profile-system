@@ -6,7 +6,10 @@ import {
 } from "react";
 
 import { AppShell } from "../components/AppShell";
+import { DreamRunView } from "../features/guided/DreamRunView";
 import { GuidedDemo } from "../features/guided/GuidedDemo";
+import { ReviewVersions } from "../features/guided/ReviewVersions";
+import { WakeReport } from "../features/guided/WakeReport";
 import { LabPage } from "../features/lab/LabPage";
 import { ResearchPage } from "../features/research/ResearchPage";
 import {
@@ -89,14 +92,33 @@ export function App({
 
   let surface: ReactNode;
   if (route === "guided") {
+    const dreamRun = renderSurface(dreamRunSurface, context) ?? (
+      <DreamRunView
+        run={snapshot.result}
+        projection={snapshot.projection}
+        snapshot={snapshot}
+        commands={store.commands}
+      />
+    );
+    const wakeReport = renderSurface(wakeReportSurface, context) ?? (
+      <WakeReport
+        run={snapshot.result}
+        projection={snapshot.projection}
+        snapshot={snapshot}
+        commands={store.commands}
+      />
+    );
+    const review = renderSurface(reviewSurface, context) ?? (
+      <ReviewVersions snapshot={snapshot} commands={store.commands} />
+    );
     surface = (
       <GuidedDemo
         snapshot={snapshot}
         commands={store.commands}
         perspective={perspective}
-        dreamRun={renderSurface(dreamRunSurface, context)}
-        wakeReport={renderSurface(wakeReportSurface, context)}
-        review={renderSurface(reviewSurface, context)}
+        dreamRun={dreamRun}
+        wakeReport={wakeReport}
+        review={review}
       />
     );
   } else if (route === "lab") {
@@ -116,6 +138,7 @@ export function App({
     <AppShell
       route={route}
       perspective={perspective}
+      phase={snapshot.phase}
       onRouteChange={changeRoute}
       onPerspectiveChange={changePerspective}
     >
