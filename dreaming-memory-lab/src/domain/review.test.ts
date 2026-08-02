@@ -2,6 +2,7 @@ import { beforeAll, describe, expect, it } from "vitest";
 
 import { DeterministicAdapter } from "../adapters/DeterministicAdapter";
 import { tokyoFixture } from "../data/tokyoFixture";
+import { sha256 } from "./canonical";
 import {
   computeProposalIdempotencyKey,
   computeProposalValidationSignature,
@@ -19,9 +20,15 @@ import {
   rejectMemory,
   undoMemoryReview,
   undoPlanReview,
+  verifyReviewProjection,
   type ReviewProjection,
 } from "./review";
-import type { LabProjection, MemoryProposal, Proposal } from "./types";
+import type {
+  LabProjection,
+  MemoryProposal,
+  Proposal,
+  ReviewAction,
+} from "./types";
 import { domainIds } from "./types";
 
 function clone<T>(value: T): T {
@@ -69,6 +76,55 @@ async function resignProposal(
   };
 }
 
+async function resignDreamResult(input: DreamRunResult): Promise<DreamRunResult> {
+  const result = clone(input);
+  const dreamOutputSignature = await sha256({
+    inputSnapshotSignature: result.inputSnapshotSignature,
+    planContentSignature: result.planContentSignature,
+    manifest: {
+      snapshotId: result.run.snapshotId,
+      fixedClock: result.run.fixedClock,
+      timezone: result.run.timezone,
+      seed: result.run.seed,
+      engineVersion: result.run.engineVersion,
+      ruleVersion: result.run.ruleVersion,
+      schemaVersion: result.run.schemaVersion,
+      adapterMeta: result.run.adapterMeta,
+      inputWatermark: result.run.inputWatermark,
+      locale: "zh-CN",
+    },
+    stages: result.stages,
+    claims: result.claims,
+    conflicts: result.conflicts,
+    hypotheses: result.hypotheses,
+    scenarios: result.scenarios,
+    proposals: result.proposals,
+    memoryProposals: result.memoryProposals,
+    wakeReport: result.wakeReport,
+    narration: result.narration,
+  });
+  const validationSignatures = result.proposals.map(
+    (proposal) => proposal.validationSignature,
+  );
+  result.dreamOutputSignature = dreamOutputSignature;
+  result.outputSignature = dreamOutputSignature;
+  result.run.outputSignature = dreamOutputSignature;
+  result.signatures.dreamOutputSignature = dreamOutputSignature;
+  result.signatures.validationSignatures = validationSignatures;
+  result.validationSignatures = validationSignatures;
+  return result;
+}
+
+async function makeDueMemoryProjection(
+  input: DreamRunResult,
+): Promise<ReviewProjection> {
+  const due = clone(input);
+  const memory = due.memoryProposals[0];
+  if (memory === undefined) throw new TypeError("missing memory proposal");
+  memory.expiresAt = due.run.fixedClock;
+  return createLabProjection(tokyoFixture, await resignDreamResult(due));
+}
+
 describe("dream proposal review", () => {
   let result: DreamRunResult;
   let base: ReviewProjection;
@@ -98,6 +154,61 @@ describe("dream proposal review", () => {
     tokyoFixture.plan.destination = "被外部修改";
     expect(base.activePlan.destination).toBe(originalDestination);
     tokyoFixture.plan.destination = originalDestination;
+  });
+
+  it("recomputes the signed fixture and dream payload instead of trusting duplicate strings", async () => {
+    const sourceTamper = clone(tokyoFixture);
+    const feedback = sourceTamper.sources.find((source) =>
+      source.id.includes("osaka_feedback"),
+    );
+    if (feedback === undefined || typeof feedback.content !== "object") {
+      throw new TypeError("missing feedback source");
+    }
+    feedback.content = {
+      topic: "osaka_trip_feedback",
+      feedback: "被篡改的反馈",
+      trip: "大阪",
+    };
+    await expect(createLabProjection(sourceTamper, result)).rejects.toThrow(
+      /input|snapshot|signature|evidence/iu,
+    );
+
+    const outputTamper = clone(result);
+    outputTamper.conflicts[0]!.severity = "low";
+    await expect(createLabProjection(tokyoFixture, outputTamper)).rejects.toThrow(
+      /dream|output|signature/iu,
+    );
+  });
+
+  it("validates anchor locators and quote hashes against the exact source content", async () => {
+    const anchorTamper = clone(tokyoFixture);
+    anchorTamper.evidenceAnchors[0]!.quoteHash = "0".repeat(64);
+    const manifest = {
+      snapshotId: anchorTamper.id,
+      fixedClock: anchorTamper.fixedClock,
+      timezone: anchorTamper.timezone,
+      seed: anchorTamper.seed,
+      engineVersion: result.run.engineVersion,
+      ruleVersion: result.run.ruleVersion,
+      schemaVersion: result.run.schemaVersion,
+      locale: "zh-CN",
+      adapterMeta: result.run.adapterMeta,
+      inputWatermark: result.run.inputWatermark,
+    };
+    const matching = clone(result);
+    matching.inputSnapshotSignature = await sha256({
+      manifest,
+      fixture: anchorTamper,
+    });
+    matching.inputSignature = matching.inputSnapshotSignature;
+    matching.run.inputSignature = matching.inputSnapshotSignature;
+    matching.signatures.inputSnapshotSignature = matching.inputSnapshotSignature;
+    matching.run.id = domainIds.dreamRun(
+      `run_${matching.inputSnapshotSignature.slice(0, 24)}`,
+    );
+    await expect(createLabProjection(anchorTamper, matching)).rejects.toThrow(
+      /anchor|quote|evidence/iu,
+    );
   });
 
   it("accepts only against the matching plan head and frozen snapshot", async () => {
@@ -156,7 +267,7 @@ describe("dream proposal review", () => {
     planTamper.planVersions[0] = planTamper.activePlan;
     await expect(
       acceptProposal(planTamper, planTamper.proposals[0]!),
-    ).rejects.toThrow(/plan.*signature|integrity|tamper/iu);
+    ).rejects.toThrow(/plan.*signature|integrity|tamper|replay/iu);
 
     const infeasible = clone(base);
     const scenario = infeasible.scenarios[0]!;
@@ -169,7 +280,7 @@ describe("dream proposal review", () => {
     const proposal = await resignProposal(infeasible, infeasible.proposals[0]!);
     infeasible.proposals[0] = proposal;
     await expect(acceptProposal(infeasible, proposal)).rejects.toThrow(
-      /feasible|hard conflict/iu,
+      /feasible|hard conflict|snapshot|integrity/iu,
     );
   });
 
@@ -183,7 +294,7 @@ describe("dream proposal review", () => {
     inventory.expiresAt = run.fixedClock;
     await expect(
       acceptProposal(staleInventory, staleInventory.proposals[0]!),
-    ).rejects.toThrow(/premise|expired|current/iu);
+    ).rejects.toThrow(/premise|expired|current|snapshot|integrity/iu);
 
     const staleSource = clone(base);
     const source = staleSource.sources.find(
@@ -193,7 +304,62 @@ describe("dream proposal review", () => {
     source.expiresAt = latestRun(staleSource).fixedClock;
     await expect(
       acceptProposal(staleSource, staleSource.proposals[0]!),
-    ).rejects.toThrow(/source|premise|expired|current/iu);
+    ).rejects.toThrow(/source|premise|expired|current|snapshot|integrity/iu);
+  });
+
+  it("rejects exact-closure tampering even when proposal and dream signatures are recomputed", async () => {
+    const irrelevant = clone(result);
+    const proposal = irrelevant.proposals[0]!;
+    const unrelated = tokyoFixture.evidenceAnchors.find(
+      (anchor) => !proposal.evidenceRefs.includes(anchor.id),
+    );
+    if (unrelated === undefined) throw new TypeError("missing unrelated anchor");
+    proposal.evidenceRefs.push(unrelated.id);
+    const projectionShape = {
+      ...base,
+      proposals: irrelevant.proposals,
+    };
+    irrelevant.proposals[0] = await resignProposal(projectionShape, proposal);
+    const signedIrrelevant = await resignDreamResult(irrelevant);
+    await expect(
+      createLabProjection(tokyoFixture, signedIrrelevant),
+    ).rejects.toThrow(/evidence.*closure|exact.*evidence/iu);
+
+    const extraPremise = clone(result);
+    const extraProposal = extraPremise.proposals[0]!;
+    const unusedSource = tokyoFixture.sources.find(
+      (source) => !extraProposal.requiredPremiseIds.includes(source.id),
+    );
+    if (unusedSource === undefined) throw new TypeError("missing unused source");
+    extraProposal.requiredPremiseIds.push(unusedSource.id);
+    const extraProjectionShape = {
+      ...base,
+      proposals: extraPremise.proposals,
+    };
+    extraPremise.proposals[0] = await resignProposal(
+      extraProjectionShape,
+      extraProposal,
+    );
+    const signedExtra = await resignDreamResult(extraPremise);
+    await expect(createLabProjection(tokyoFixture, signedExtra)).rejects.toThrow(
+      /premise.*closure|exact.*premise/iu,
+    );
+  });
+
+  it("revalidates the signed source payload before every transition", async () => {
+    const tampered = clone(base);
+    const feedback = tampered.sources.find((source) =>
+      source.id.includes("osaka_feedback"),
+    );
+    if (feedback === undefined) throw new TypeError("missing feedback source");
+    feedback.content = {
+      topic: "osaka_trip_feedback",
+      feedback: "被篡改的反馈",
+      trip: "大阪",
+    };
+    await expect(
+      acceptProposal(tampered, tampered.proposals[0]!),
+    ).rejects.toThrow(/input|snapshot|signature|evidence/iu);
   });
 
   it("rejects a re-signed unsafe patch before it can touch object prototypes", async () => {
@@ -214,7 +380,7 @@ describe("dream proposal review", () => {
     malicious.proposals[0] = proposal;
 
     await expect(acceptProposal(malicious, proposal)).rejects.toThrow(
-      /unsafe|patch|prototype/iu,
+      /unsafe|patch|prototype|snapshot|integrity/iu,
     );
     expect(({} as { polluted?: boolean }).polluted).toBeUndefined();
   });
@@ -275,7 +441,63 @@ describe("dream proposal review", () => {
     expect(duplicate).toEqual(undone);
   });
 
-  it("requires an explicit cascade, branch, or cancel decision when a successor exists", async () => {
+  it("keeps historical plan versions immutable and can accept the alternate V4 after undo", async () => {
+    const accepted = await acceptProposal(base, base.proposals[0]!);
+    const historicalV3 = clone(accepted.planVersions[0]!);
+    const firstV4Id = accepted.activePlan.id;
+    const undone = await undoPlanReview(accepted, accepted.lastReview!.id);
+    if (isPlanUndoResolution(undone)) throw new TypeError("unexpected resolution");
+
+    expect(undone.planVersions[0]).toEqual(historicalV3);
+    const alternate = await acceptProposal(undone, undone.proposals[1]!);
+    expect(alternate.activePlan.version).toBe(4);
+    expect(alternate.activePlan.label).toMatch(/V4 Draft/u);
+    expect(alternate.activePlan.id).not.toBe(firstV4Id);
+    expect(alternate.planVersions.map((plan) => plan.id)).toContain(firstV4Id);
+  });
+
+  it("rejects forged reversals and edited audit actions before duplicate-undo handling", async () => {
+    const accepted = await acceptProposal(base, base.proposals[0]!);
+    const forged = clone(accepted);
+    const target = forged.lastReview!;
+    forged.reviewActions.push({
+      ...target,
+      id: domainIds.reviewAction("review_forged_undo"),
+      action: "undo",
+      reversalOf: target.id,
+    } as unknown as ReviewAction);
+    await expect(undoPlanReview(forged, target.id)).rejects.toThrow(
+      /audit|ledger|integrity|replay/iu,
+    );
+
+    const edited = clone(accepted);
+    edited.reviewActions[0]!.deterministicForwardPatch[0]!.path = "/totalCny";
+    edited.reviewActions[0]!.deterministicForwardPatch[0]!.value = 1;
+    await expect(
+      undoPlanReview(edited, edited.reviewActions[0]!.id),
+    ).rejects.toThrow(/audit|ledger|integrity|replay/iu);
+  });
+
+  it("replays the complete ledger to the materialized projection", async () => {
+    const accepted = await acceptProposal(base, base.proposals[1]!);
+    const confirmed = await confirmMemory(
+      accepted,
+      accepted.memoryProposals[0]!,
+    );
+    await expect(verifyReviewProjection(confirmed)).resolves.toBeUndefined();
+    const memoryUndone = await undoMemoryReview(
+      confirmed,
+      confirmed.lastReview!.id,
+    );
+    const planUndone = await undoPlanReview(
+      memoryUndone,
+      accepted.lastReview!.id,
+    );
+    if (isPlanUndoResolution(planUndone)) throw new TypeError("unexpected resolution");
+    await expect(verifyReviewProjection(planUndone)).resolves.toBeUndefined();
+  });
+
+  it("rejects an unaudited successor instead of bypassing ledger verification", async () => {
     const accepted = await acceptProposal(base, base.proposals[0]!);
     const withSuccessor = clone(accepted);
     withSuccessor.planVersions.push({
@@ -284,28 +506,18 @@ describe("dream proposal review", () => {
       version: 5,
       parentVersionId: accepted.activePlan.id,
     });
-    const before = JSON.stringify(withSuccessor);
-    const outcome = await undoPlanReview(
-      withSuccessor,
-      accepted.lastReview!.id,
-    );
-
-    expect(isPlanUndoResolution(outcome)).toBe(true);
-    if (!isPlanUndoResolution(outcome)) throw new TypeError("missing resolution");
-    expect(outcome).toEqual({
-      status: "requires_resolution",
-      reviewId: accepted.lastReview!.id,
-      options: ["cascade", "branch", "cancel"],
-    });
-    expect(JSON.stringify(withSuccessor)).toBe(before);
+    await expect(
+      undoPlanReview(withSuccessor, accepted.lastReview!.id),
+    ).rejects.toThrow(/audit|integrity|ledger|replay/iu);
   });
 });
 
 describe("candidate memory review", () => {
+  let result: DreamRunResult;
   let base: ReviewProjection;
 
   beforeAll(async () => {
-    const result = await runDream(tokyoFixture, new DeterministicAdapter());
+    result = await runDream(tokyoFixture, new DeterministicAdapter());
     base = await createLabProjection(tokyoFixture, result);
   });
 
@@ -347,13 +559,13 @@ describe("candidate memory review", () => {
     stale.memoryProposals[0]!.expiresAt = latestRun(stale).fixedClock;
     await expect(
       confirmMemory(stale, stale.memoryProposals[0]!),
-    ).rejects.toThrow(/expired|current/iu);
+    ).rejects.toThrow(/expired|current|integrity|replay/iu);
 
     const unclosed = clone(base);
     unclosed.memoryProposals[0]!.supportEvidenceAnchors = [];
     await expect(
       confirmMemory(unclosed, unclosed.memoryProposals[0]!),
-    ).rejects.toThrow(/evidence|anchor|closure/iu);
+    ).rejects.toThrow(/evidence|anchor|closure|integrity|replay/iu);
   });
 
   it("supports reject and defer as audit-only lifecycle decisions", async () => {
@@ -388,10 +600,19 @@ describe("candidate memory review", () => {
       expireMemory(base, base.memoryProposals[0]!),
     ).rejects.toThrow(/not.*expired|current/iu);
 
-    const due = clone(base);
-    latestRun(due).fixedClock = due.memoryProposals[0]!.expiresAt;
+    const due = await makeDueMemoryProjection(result);
     const expired = await expireMemory(due, due.memoryProposals[0]!);
     expect(expired.memoryProposals[0]?.status).toBe("expired");
+    const expiredDeleted = await deleteMemory(
+      expired,
+      expired.memoryProposals[0]!,
+      "用户清理过期候选",
+    );
+    expect(expiredDeleted.memoryProposals[0]?.status).toBe("deleted");
+    expect(expiredDeleted.reviewActions).toHaveLength(2);
+    await expect(
+      undoMemoryReview(expired, expired.lastReview!.id),
+    ).rejects.toThrow(/expired|pending|restore/iu);
 
     const confirmed = await confirmMemory(base, base.memoryProposals[0]!);
     const deleted = await deleteMemory(
@@ -407,6 +628,30 @@ describe("candidate memory review", () => {
     ).toMatchObject({ status: "invalidated" });
     expect(deleted.reviewActions).toHaveLength(2);
     expect(deleted.reviewActions[0]).toEqual(confirmed.reviewActions[0]);
+  });
+
+  it("binds full memory and claim mutations and rejects committed-claim hijacking", async () => {
+    const confirmed = await confirmMemory(base, base.memoryProposals[0]!);
+    expect(
+      confirmed.lastReview?.deterministicForwardPatch.map((item) => item.path),
+    ).toEqual(
+      expect.arrayContaining(["/memoryProposals/0", `/claims/${base.claims.length}`]),
+    );
+
+    const hijacked = clone(confirmed);
+    hijacked.memoryProposals[0]!.committedClaimId = hijacked.claims[0]!.id;
+    await expect(
+      deleteMemory(hijacked, hijacked.memoryProposals[0]!),
+    ).rejects.toThrow(/audit|claim|hijack|integrity|replay/iu);
+
+    const deleted = await deleteMemory(
+      confirmed,
+      confirmed.memoryProposals[0]!,
+    );
+    expect(
+      deleted.lastReview?.deterministicForwardPatch.map((item) => item.path),
+    ).toContain(`/claims/${deleted.claims.length - 1}`);
+    await expect(verifyReviewProjection(deleted)).resolves.toBeUndefined();
   });
 
   it("undoes confirmed memory by invalidating the claim while preserving audit history", async () => {

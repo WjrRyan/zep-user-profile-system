@@ -9,6 +9,7 @@ import {
   computeProposalValidationSignature,
   type DreamRunResult,
 } from "./runDream";
+import { validateEvidenceAnchor } from "./evidence";
 import { validateScenarioPatch } from "./simulator";
 import type {
   AllowedUse,
@@ -62,7 +63,22 @@ export class ReviewIntegrityError extends ReviewStateError {
 }
 
 export interface ReviewProjection extends LabProjection {
+  /**
+   * Review-local signed baseline.  Task 6 deliberately exposes several
+   * duplicated signatures but does not retain the locale or a replayable
+   * output payload on LabProjection.  Keeping the exact, defensive snapshots
+   * here lets every later transition verify the bytes that were actually
+   * signed instead of trusting those duplicate strings.
+   */
+  reviewIntegrity: ReviewIntegrityEnvelope;
   lastReview?: ReviewAction;
+}
+
+export interface ReviewIntegrityEnvelope {
+  version: "1";
+  locale: "zh-CN";
+  fixture: DreamFixture;
+  result: DreamRunResult;
 }
 
 export interface PlanUndoResolution {
@@ -205,6 +221,324 @@ function canonicalEqual(left: unknown, right: unknown): boolean {
   return canonicalize(left) === canonicalize(right);
 }
 
+function stableUnique<T extends string>(values: readonly T[]): T[] {
+  return [...new Set(values)].sort((left, right) =>
+    left < right ? -1 : left > right ? 1 : 0,
+  );
+}
+
+function reviewProjectionOf(projection: LabProjection): ReviewProjection {
+  const candidate = projection as Partial<ReviewProjection>;
+  if (
+    candidate.reviewIntegrity === undefined ||
+    candidate.reviewIntegrity.version !== "1" ||
+    candidate.reviewIntegrity.locale !== "zh-CN"
+  ) {
+    throw new ReviewIntegrityError(
+      "Review projection is missing its signed baseline envelope.",
+    );
+  }
+  return projection as ReviewProjection;
+}
+
+async function validateFixtureEvidence(fixture: DreamFixture): Promise<void> {
+  const policy = {
+    requestedUse: "planning" as const,
+    allowedConsentScopes: ["local_only", "trip", "account"] as const,
+    maxSensitivity: "sensitive" as const,
+    allowSynthetic: true,
+    localOnly: true,
+  };
+  try {
+    for (const anchor of fixture.evidenceAnchors) {
+      await validateEvidenceAnchor(anchor, fixture.sources, {
+        ...policy,
+        allowedConsentScopes: [...policy.allowedConsentScopes],
+      });
+    }
+  } catch (error) {
+    const message = error instanceof Error ? error.message : "unknown evidence error";
+    throw new ReviewIntegrityError(`Evidence anchor validation failed: ${message}`);
+  }
+}
+
+function expectedScenarioPremises(
+  proposal: Proposal,
+  result: DreamRunResult,
+): FactualPremiseId[] {
+  const scenario = result.scenarios.find((item) => item.id === proposal.scenarioId);
+  if (scenario === undefined) {
+    throw new ReviewIntegrityError(`Proposal scenario ${proposal.scenarioId} is missing.`);
+  }
+  const linkedHypotheses = result.hypotheses.filter((item) =>
+    scenario.hypothesisIds.includes(item.id),
+  );
+  return stableUnique<FactualPremiseId>([
+    ...scenario.assumptions.flatMap((item) => item.sourcePremiseIds),
+    ...scenario.simulationValues.flatMap((item) => item.sourcePremiseIds),
+    ...linkedHypotheses.flatMap((item) => item.premiseIds),
+  ]);
+}
+
+function expectedProposalEvidence(
+  proposal: Proposal,
+  result: DreamRunResult,
+): Proposal["evidenceRefs"] {
+  const scenario = result.scenarios.find((item) => item.id === proposal.scenarioId);
+  if (scenario === undefined) {
+    throw new ReviewIntegrityError(`Proposal scenario ${proposal.scenarioId} is missing.`);
+  }
+  const linkedHypotheses = result.hypotheses.filter((item) =>
+    scenario.hypothesisIds.includes(item.id),
+  );
+  return stableUnique<Proposal["evidenceRefs"][number]>([
+    ...result.conflicts.flatMap((item) => item.evidenceRefs),
+    ...linkedHypotheses.flatMap((item) => item.evidenceRefs),
+  ]);
+}
+
+async function assertSignedProposal(
+  fixture: DreamFixture,
+  result: DreamRunResult,
+  proposal: Proposal,
+): Promise<void> {
+  const scenario = result.scenarios.find((item) => item.id === proposal.scenarioId);
+  if (scenario === undefined) {
+    throw new ReviewIntegrityError(`Proposal scenario ${proposal.scenarioId} is missing.`);
+  }
+  if (!canonicalEqual(proposal.requiredPremiseIds, expectedScenarioPremises(proposal, result))) {
+    throw new ReviewIntegrityError("Proposal premise closure is not the exact scenario closure.");
+  }
+  if (!canonicalEqual(proposal.evidenceRefs, expectedProposalEvidence(proposal, result))) {
+    throw new ReviewIntegrityError("Proposal evidence closure is not the exact relevant evidence closure.");
+  }
+  if (
+    proposal.evidenceRefs.some(
+      (id) => !fixture.evidenceAnchors.some((anchor) => anchor.id === id),
+    )
+  ) {
+    throw new ReviewIntegrityError("Proposal evidence closure references a missing anchor.");
+  }
+  if (
+    proposal.dreamRunId !== result.run.id ||
+    proposal.basePlanVersionId !== fixture.plan.id ||
+    proposal.inputSnapshotSignature !== result.inputSnapshotSignature
+  ) {
+    throw new ReviewIntegrityError("Proposal signed snapshot references are inconsistent.");
+  }
+  if (!canonicalEqual(proposal.planDiff, scenario.patch)) {
+    throw new ReviewIntegrityError("Proposal patch does not match its signed scenario.");
+  }
+  assertSafePlanPatch(proposal.planDiff);
+  const expectedValidation = await computeProposalValidationSignature(proposal, {
+    engineVersion: result.run.engineVersion,
+    ruleVersion: result.run.ruleVersion,
+    schemaVersion: result.run.schemaVersion,
+    planContentSignature: result.planContentSignature,
+    scenarioMetrics: scenario.metrics,
+    scenarioHardViolations: scenario.hardViolations,
+  });
+  if (expectedValidation !== proposal.validationSignature) {
+    throw new ReviewIntegrityError("Proposal validation signature is tampered.");
+  }
+  if (
+    (await computeProposalIdempotencyKey(proposal, expectedValidation)) !==
+    proposal.idempotencyKey
+  ) {
+    throw new ReviewIntegrityError("Proposal idempotency key is tampered.");
+  }
+}
+
+async function assertSignedMemoryProposal(
+  fixture: DreamFixture,
+  result: DreamRunResult,
+  proposal: MemoryProposal,
+): Promise<void> {
+  const supportIds = proposal.supportEvidenceAnchors.map((item) => item.id);
+  const counterIds = proposal.counterEvidenceAnchors.map((item) => item.id);
+  if (
+    supportIds.length === 0 ||
+    new Set([...supportIds, ...counterIds]).size !==
+      supportIds.length + counterIds.length ||
+    !canonicalEqual(proposal.candidateClaim.evidenceRefs, supportIds)
+  ) {
+    throw new ReviewIntegrityError("Candidate memory evidence closure is invalid.");
+  }
+  for (const anchor of [
+    ...proposal.supportEvidenceAnchors,
+    ...proposal.counterEvidenceAnchors,
+  ]) {
+    const signedAnchor = fixture.evidenceAnchors.find((item) => item.id === anchor.id);
+    if (signedAnchor === undefined || !canonicalEqual(signedAnchor, anchor)) {
+      throw new ReviewIntegrityError(
+        `Candidate memory evidence anchor ${anchor.id} failed exact closure.`,
+      );
+    }
+  }
+  if (
+    proposal.status !== "needs_confirmation" ||
+    proposal.scope !== "family-trip" ||
+    proposal.candidateClaim.scope !== "family-trip" ||
+    proposal.candidateClaim.status !== "candidate" ||
+    proposal.allowedUses.some((use) => memoryForbiddenUses.has(use)) ||
+    proposal.candidateClaim.allowedUses.some((use) => memoryForbiddenUses.has(use)) ||
+    !canonicalEqual(proposal.allowedUses, proposal.candidateClaim.allowedUses) ||
+    proposal.committedClaimId !== undefined
+  ) {
+    throw new ReviewIntegrityError("Candidate memory scope, state, or allowed uses are unsafe.");
+  }
+  const expectedKey = await sha256({
+    kind: "memory_proposal",
+    inputSnapshotSignature: result.inputSnapshotSignature,
+    candidateClaim: proposal.candidateClaim,
+    supportEvidenceAnchorIds: supportIds,
+    counterEvidenceAnchorIds: counterIds,
+    status: "needs_confirmation",
+  });
+  if (expectedKey !== proposal.idempotencyKey) {
+    throw new ReviewIntegrityError("Memory proposal idempotency integrity failed.");
+  }
+}
+
+async function validateSignedBaseline(
+  fixture: DreamFixture,
+  result: DreamRunResult,
+  locale: "zh-CN",
+): Promise<void> {
+  // Evidence is checked before signatures so a maliciously re-signed bad
+  // locator/hash is reported as the evidence-integrity failure it is.
+  await validateFixtureEvidence(fixture);
+  if (
+    result.run.status !== "completed" ||
+    result.dreamOutputSignature === undefined ||
+    result.wakeReport === null ||
+    result.error !== undefined
+  ) {
+    throw new ReviewStateError("Only a completed, successful dream can initialize review.");
+  }
+  if (
+    result.run.engineVersion !== "dream-kernel-v1" ||
+    result.run.ruleVersion !== "ota-golden-rules-v1" ||
+    result.run.schemaVersion !== "1"
+  ) {
+    throw new ReviewIntegrityError("Dream engine, rule, or schema version is unsupported.");
+  }
+  const manifest = {
+    snapshotId: fixture.id,
+    fixedClock: fixture.fixedClock,
+    timezone: fixture.timezone,
+    seed: fixture.seed,
+    engineVersion: result.run.engineVersion,
+    ruleVersion: result.run.ruleVersion,
+    schemaVersion: result.run.schemaVersion,
+    locale,
+    adapterMeta: result.run.adapterMeta,
+    inputWatermark: result.run.inputWatermark,
+  };
+  const expectedInputSignature = await sha256({ manifest, fixture });
+  if (
+    result.run.snapshotId !== fixture.id ||
+    result.run.fixedClock !== fixture.fixedClock ||
+    result.run.timezone !== fixture.timezone ||
+    result.run.seed !== fixture.seed ||
+    result.run.id !==
+      domainIds.dreamRun(`run_${expectedInputSignature.slice(0, 24)}`) ||
+    result.run.inputSignature !== expectedInputSignature ||
+    result.inputSignature !== expectedInputSignature ||
+    result.inputSnapshotSignature !== expectedInputSignature ||
+    result.signatures.inputSnapshotSignature !== expectedInputSignature ||
+    result.run.inputWatermark !== result.inputWatermark ||
+    result.run.newEventsPending !== result.newEventsPending
+  ) {
+    throw new ReviewIntegrityError("Dream input snapshot signature failed exact recomputation.");
+  }
+  const expectedPlanSignature = await computePlanContentSignature(fixture.plan);
+  if (
+    result.planContentSignature !== expectedPlanSignature ||
+    result.signatures.planContentSignature !== expectedPlanSignature
+  ) {
+    throw new ReviewIntegrityError("Fixture plan signature does not match the dream result.");
+  }
+  if (!canonicalEqual(result.stages, result.run.stageResults)) {
+    throw new ReviewIntegrityError("Dream stage result mirrors are inconsistent.");
+  }
+  const validationSignatures = result.proposals.map(
+    (proposal) => proposal.validationSignature,
+  );
+  if (
+    !canonicalEqual(result.validationSignatures, validationSignatures) ||
+    !canonicalEqual(result.signatures.validationSignatures, validationSignatures)
+  ) {
+    throw new ReviewIntegrityError("Proposal validation signature mirrors are inconsistent.");
+  }
+  const counts = {
+    episodes: fixture.episodes.length,
+    claims: result.claims.length,
+    conflicts: result.conflicts.length,
+    hypotheses: result.hypotheses.length,
+    scenarios: result.scenarios.length,
+    proposals: result.proposals.length,
+  };
+  if (
+    !canonicalEqual(result.counts, counts) ||
+    !canonicalEqual(result.wakeReport.counts, counts) ||
+    result.wakeReport.runId !== result.run.id ||
+    !canonicalEqual(
+      result.wakeReport.conflictIds,
+      result.conflicts.map((item) => item.id),
+    ) ||
+    !canonicalEqual(
+      result.wakeReport.proposalIds,
+      result.proposals.map((item) => item.id),
+    ) ||
+    !canonicalEqual(
+      result.wakeReport.memoryProposalIds,
+      result.memoryProposals.map((item) => item.id),
+    )
+  ) {
+    throw new ReviewIntegrityError("Dream wake report mirrors are inconsistent.");
+  }
+  for (const proposal of result.proposals) {
+    await assertSignedProposal(fixture, result, proposal);
+  }
+  for (const proposal of result.memoryProposals) {
+    await assertSignedMemoryProposal(fixture, result, proposal);
+  }
+  const expectedDreamSignature = await sha256({
+    inputSnapshotSignature: expectedInputSignature,
+    planContentSignature: expectedPlanSignature,
+    manifest: {
+      snapshotId: fixture.id,
+      fixedClock: fixture.fixedClock,
+      timezone: fixture.timezone,
+      seed: fixture.seed,
+      engineVersion: result.run.engineVersion,
+      ruleVersion: result.run.ruleVersion,
+      schemaVersion: result.run.schemaVersion,
+      adapterMeta: result.run.adapterMeta,
+      inputWatermark: result.run.inputWatermark,
+      locale,
+    },
+    stages: result.stages,
+    claims: result.claims,
+    conflicts: result.conflicts,
+    hypotheses: result.hypotheses,
+    scenarios: result.scenarios,
+    proposals: result.proposals,
+    memoryProposals: result.memoryProposals,
+    wakeReport: result.wakeReport,
+    narration: result.narration,
+  });
+  if (
+    result.dreamOutputSignature !== expectedDreamSignature ||
+    result.outputSignature !== expectedDreamSignature ||
+    result.run.outputSignature !== expectedDreamSignature ||
+    result.signatures.dreamOutputSignature !== expectedDreamSignature
+  ) {
+    throw new ReviewIntegrityError("Dream output signature failed exact recomputation.");
+  }
+}
+
 function requireInstant(value: string, label: string): number {
   const instant = parseZonedTimestamp(value);
   if (instant === undefined) {
@@ -257,23 +591,6 @@ function runForProposal(projection: LabProjection, proposal: Proposal): DreamRun
     throw new ReviewIntegrityError("Proposal dream run is missing.");
   }
   return run;
-}
-
-function buildFixture(projection: LabProjection, run: DreamRun): DreamFixture {
-  return {
-    id: projection.fixtureId,
-    fixedClock: run.fixedClock,
-    timezone: run.timezone,
-    seed: run.seed,
-    synthetic: true,
-    plan: projection.activePlan,
-    episodes: projection.episodes,
-    claims: projection.claims,
-    constraints: projection.constraints,
-    inventory: projection.inventory,
-    sources: projection.sources,
-    evidenceAnchors: projection.evidenceAnchors,
-  };
 }
 
 function assertSourceCurrent(source: SourceRef, clock: number): void {
@@ -523,7 +840,7 @@ function withLastReview(
   projection: LabProjection,
   lastReview: ReviewAction,
 ): ReviewProjection {
-  return { ...projection, lastReview };
+  return { ...reviewProjectionOf(projection), lastReview };
 }
 
 export async function createLabProjection(
@@ -532,23 +849,11 @@ export async function createLabProjection(
 ): Promise<ReviewProjection> {
   const fixture = snapshotPlainData(fixtureInput, "fixture");
   const result = snapshotPlainData(resultInput, "dreamRunResult");
-  if (
-    result.run.snapshotId !== fixture.id ||
-    result.run.inputSignature !== result.inputSnapshotSignature ||
-    result.inputSignature !== result.inputSnapshotSignature ||
-    result.signatures.inputSnapshotSignature !== result.inputSnapshotSignature ||
-    result.planContentSignature !== result.signatures.planContentSignature ||
-    result.dreamOutputSignature !== result.signatures.dreamOutputSignature ||
-    result.dreamOutputSignature !== result.run.outputSignature
-  ) {
-    throw new ReviewIntegrityError("Dream result signatures do not form a closed snapshot.");
-  }
-  const actualPlanSignature = await computePlanContentSignature(fixture.plan);
-  if (actualPlanSignature !== result.planContentSignature) {
-    throw new ReviewIntegrityError("Fixture plan signature does not match the dream result.");
-  }
-  if (result.run.status !== "completed" || result.dreamOutputSignature === undefined) {
-    throw new ReviewStateError("Only a completed dream can initialize review.");
+  await validateSignedBaseline(fixture, result, "zh-CN");
+  // validateSignedBaseline guarantees this field, but retaining the guard keeps
+  // TypeScript and hostile runtime input aligned.
+  if (result.dreamOutputSignature === undefined) {
+    throw new ReviewIntegrityError("Completed dream output signature is missing.");
   }
 
   const genesisAudit = await sha256({
@@ -565,7 +870,7 @@ export async function createLabProjection(
     dreamOutputSignature: result.dreamOutputSignature,
     auditSignature: genesisAudit,
   };
-  const projection: LabProjection = {
+  const projection: ReviewProjection = {
     id: domainIds.labProjection(
       `projection_${fixture.id.replace(/^fixture_/u, "")}`,
     ),
@@ -594,8 +899,839 @@ export async function createLabProjection(
     planContentSignature: result.planContentSignature,
     dreamOutputSignature: result.dreamOutputSignature,
     auditSignature: genesisAudit,
+    reviewIntegrity: {
+      version: "1",
+      locale: "zh-CN",
+      fixture,
+      result,
+    },
   };
   return snapshotPlainData(projection, "projection");
+}
+
+function jsonPatchValue(value: unknown, path: string): JsonValue {
+  return snapshotPlainData(value, path) as JsonValue;
+}
+
+function mergedBaselineClaims(
+  fixture: DreamFixture,
+  result: DreamRunResult,
+): Claim[] {
+  return [
+    ...fixture.claims,
+    ...result.claims.filter(
+      (claim) => !fixture.claims.some((item) => item.id === claim.id),
+    ),
+  ];
+}
+
+async function genesisAuditFor(
+  fixture: DreamFixture,
+  result: DreamRunResult,
+): Promise<string> {
+  if (result.dreamOutputSignature === undefined) {
+    throw new ReviewIntegrityError("Signed baseline dream output is missing.");
+  }
+  return sha256({
+    kind: "lab_projection_genesis",
+    version: "1",
+    fixtureId: fixture.id,
+    snapshotSignature: result.inputSnapshotSignature,
+    planContentSignature: result.planContentSignature,
+    dreamOutputSignature: result.dreamOutputSignature,
+  });
+}
+
+function memoryStatePatch(
+  beforeProposal: MemoryProposal,
+  afterProposal: MemoryProposal,
+  beforeClaims: readonly Claim[],
+  afterClaims: readonly Claim[],
+  proposalIndex: number,
+  prefix: string,
+): PlanPatchOperation[] {
+  const operations: PlanPatchOperation[] = [];
+  if (!canonicalEqual(beforeProposal, afterProposal)) {
+    operations.push({
+      id: `${prefix}_proposal`,
+      op: "replace",
+      path: `/memoryProposals/${proposalIndex}`,
+      value: jsonPatchValue(afterProposal, `${prefix}.memoryProposal`),
+    });
+  }
+  const length = Math.max(beforeClaims.length, afterClaims.length);
+  for (let index = 0; index < length; index += 1) {
+    const before = beforeClaims[index];
+    const after = afterClaims[index];
+    if (before === undefined && after !== undefined) {
+      operations.push({
+        id: `${prefix}_claim_${index}`,
+        op: "add",
+        path: `/claims/${index}`,
+        value: jsonPatchValue(after, `${prefix}.claim[${index}]`),
+      });
+    } else if (before !== undefined && after === undefined) {
+      operations.push({
+        id: `${prefix}_claim_${index}`,
+        op: "remove",
+        path: `/claims/${index}`,
+      });
+    } else if (
+      before !== undefined &&
+      after !== undefined &&
+      !canonicalEqual(before, after)
+    ) {
+      operations.push({
+        id: `${prefix}_claim_${index}`,
+        op: "replace",
+        path: `/claims/${index}`,
+        value: jsonPatchValue(after, `${prefix}.claim[${index}]`),
+      });
+    }
+  }
+  return operations;
+}
+
+interface MemoryMutation {
+  memoryProposal: MemoryProposal;
+  claims: Claim[];
+  forwardPatch: PlanPatchOperation[];
+  inversePatch: PlanPatchOperation[];
+}
+
+function makeMemoryMutation(
+  prior: MemoryProposal,
+  next: MemoryProposal,
+  priorClaims: readonly Claim[],
+  nextClaims: readonly Claim[],
+  proposalIndex: number,
+  actionKind: string,
+): MemoryMutation {
+  return {
+    memoryProposal: next,
+    claims: nextClaims.slice(),
+    forwardPatch: memoryStatePatch(
+      prior,
+      next,
+      priorClaims,
+      nextClaims,
+      proposalIndex,
+      `memory_${actionKind}`,
+    ),
+    inversePatch: memoryStatePatch(
+      next,
+      prior,
+      nextClaims,
+      priorClaims,
+      proposalIndex,
+      `memory_${actionKind}_inverse`,
+    ),
+  };
+}
+
+function nextAcceptedPlanId(
+  planVersions: readonly PlanVersion[],
+  proposal: Proposal,
+): PlanVersion["id"] {
+  const standard = domainIds.planVersion("plan_version_tokyo_v4_draft");
+  if (!planVersions.some((plan) => plan.id === standard)) return standard;
+  const proposalSuffix = proposal.id
+    .replace(/^proposal_/u, "")
+    .replace(/[^a-zA-Z0-9_]/gu, "_");
+  const proposalId = domainIds.planVersion(
+    `plan_version_tokyo_v4_draft_${proposalSuffix}`,
+  );
+  if (!planVersions.some((plan) => plan.id === proposalId)) return proposalId;
+  return domainIds.planVersion(
+    `${proposalId}_${proposal.idempotencyKey.slice(0, 12)}`,
+  );
+}
+
+function fixtureForPlan(
+  projection: ReviewProjection,
+  plan: PlanVersion,
+): DreamFixture {
+  return {
+    ...projection.reviewIntegrity.fixture,
+    plan,
+  };
+}
+
+function expectedActivePlanView(
+  stored: PlanVersion,
+  planContentSignature: string,
+  dreamOutputSignature: string | undefined,
+  auditSignature: string,
+): PlanVersion {
+  return {
+    ...stored,
+    planContentSignature,
+    ...(dreamOutputSignature === undefined ? {} : { dreamOutputSignature }),
+    auditSignature,
+  };
+}
+
+interface PlanReplayEffect {
+  action: PlanReviewAction;
+  plan: PlanVersion;
+  parent: PlanVersion;
+}
+
+interface MemoryReplayEffect {
+  action: MemoryReviewAction;
+  beforeProposal: MemoryProposal;
+  afterProposal: MemoryProposal;
+  beforeClaims: Claim[];
+  afterClaims: Claim[];
+}
+
+interface ReviewReplayState {
+  planVersions: PlanVersion[];
+  activePlan: PlanVersion;
+  proposals: Proposal[];
+  memoryProposals: MemoryProposal[];
+  claims: Claim[];
+  planContentSignature: string;
+  auditSignature: string;
+  planEffects: Map<string, PlanReplayEffect>;
+  memoryEffects: Map<string, MemoryReplayEffect>;
+  reversedReviews: Set<string>;
+}
+
+function assertReplayAction(
+  actual: ReviewAction,
+  expected: ReviewAction,
+): void {
+  if (!canonicalEqual(actual, expected)) {
+    throw new ReviewIntegrityError(
+      `Review audit ledger action ${actual.id} failed semantic replay.`,
+    );
+  }
+}
+
+function replayProposal(
+  state: ReviewReplayState,
+  proposalId: Proposal["id"],
+): { proposal: Proposal; index: number } {
+  const index = state.proposals.findIndex((proposal) => proposal.id === proposalId);
+  const proposal = state.proposals[index];
+  if (proposal === undefined) {
+    throw new ReviewIntegrityError(`Review proposal ${proposalId} is missing.`);
+  }
+  return { proposal, index };
+}
+
+function replayMemoryProposal(
+  state: ReviewReplayState,
+  proposalId: MemoryProposal["id"],
+): { proposal: MemoryProposal; index: number } {
+  const index = state.memoryProposals.findIndex(
+    (proposal) => proposal.id === proposalId,
+  );
+  const proposal = state.memoryProposals[index];
+  if (proposal === undefined) {
+    throw new ReviewIntegrityError(`Review memory proposal ${proposalId} is missing.`);
+  }
+  return { proposal, index };
+}
+
+async function replayAcceptPlan(
+  projection: ReviewProjection,
+  state: ReviewReplayState,
+  action: PlanReviewAction,
+): Promise<void> {
+  const { proposal, index } = replayProposal(state, action.proposalId);
+  if (
+    proposal.reviewStatus !== "ready" ||
+    proposal.basePlanVersionId !== state.activePlan.id
+  ) {
+    throw new ReviewIntegrityError("Accepted proposal was not ready at its replay point.");
+  }
+  const scenario = projection.scenarios.find(
+    (item) => item.id === proposal.scenarioId,
+  );
+  if (
+    scenario === undefined ||
+    scenario.status !== "feasible" ||
+    !scenario.feasible ||
+    !scenario.zeroHardConflict ||
+    scenario.hardViolations.length !== 0
+  ) {
+    throw new ReviewIntegrityError("Accepted proposal scenario failed replay feasibility.");
+  }
+  assertSafePlanPatch(proposal.planDiff);
+  const validation = validateScenarioPatch(
+    fixtureForPlan(projection, state.activePlan),
+    proposal.planDiff,
+  );
+  if (!validation.valid || validation.hardViolations.length !== 0) {
+    throw new ReviewIntegrityError("Accepted plan patch failed deterministic replay.");
+  }
+  const inversePatch = inversePlanPatch(state.activePlan, proposal.planDiff);
+  const planId = nextAcceptedPlanId(state.planVersions, proposal);
+  const planCore: PlanVersion = {
+    ...validation.patchedPlan,
+    id: planId,
+    version: state.activePlan.version + 1,
+    label: `${validation.patchedPlan.destination}家庭行程 V${state.activePlan.version + 1} Draft`,
+    status: "draft",
+    createdAt: action.occurredAt,
+    parentVersionId: state.activePlan.id,
+    sourceProposalId: proposal.id,
+    validationResult: {
+      id: `validation_${proposal.id}`,
+      valid: true,
+      hardViolationIds: [],
+      checkedAt: action.occurredAt,
+    },
+  };
+  delete planCore.planContentSignature;
+  delete planCore.dreamOutputSignature;
+  delete planCore.auditSignature;
+  const afterSignature = await computePlanContentSignature(planCore);
+  const expected: PlanReviewAction = {
+    id: await nextReviewId(
+      "accept_plan",
+      proposal.idempotencyKey,
+      state.auditSignature,
+    ),
+    targetKind: "plan",
+    action: "accept_plan",
+    actor: "user",
+    occurredAt: projection.reviewIntegrity.result.run.fixedClock,
+    idempotencyKey: proposal.idempotencyKey,
+    deterministicForwardPatch: proposal.planDiff,
+    deterministicInversePatch: inversePatch,
+    proposalId: proposal.id,
+    planVersionId: planId,
+    beforePlanSignature: state.planContentSignature,
+    afterPlanSignature: afterSignature,
+  };
+  assertReplayAction(action, expected);
+  const auditSignature = await nextAuditSignature(
+    state.auditSignature,
+    expected,
+    afterSignature,
+    projection.dreamOutputSignature,
+  );
+  const acceptedPlan: PlanVersion = {
+    ...planCore,
+    planContentSignature: afterSignature,
+    ...(projection.dreamOutputSignature === undefined
+      ? {}
+      : { dreamOutputSignature: projection.dreamOutputSignature }),
+    auditSignature,
+  };
+  state.planVersions.push(acceptedPlan);
+  state.activePlan = acceptedPlan;
+  state.proposals[index] = { ...proposal, reviewStatus: "accepted" };
+  state.planContentSignature = afterSignature;
+  state.auditSignature = auditSignature;
+  state.planEffects.set(action.id, {
+    action: expected,
+    plan: acceptedPlan,
+    parent: state.planVersions.find((plan) => plan.id === planCore.parentVersionId)!,
+  });
+}
+
+async function replayEditPlan(
+  projection: ReviewProjection,
+  state: ReviewReplayState,
+  action: PlanReviewAction,
+): Promise<void> {
+  if (
+    action.planVersionId === undefined ||
+    action.beforePlanSignature === undefined ||
+    action.afterPlanSignature === undefined
+  ) {
+    throw new ReviewIntegrityError("Edited plan action is incomplete.");
+  }
+  const { proposal } = replayProposal(state, action.proposalId);
+  assertSafePlanPatch(action.deterministicForwardPatch);
+  const inversePatch = inversePlanPatch(
+    state.activePlan,
+    action.deterministicForwardPatch,
+  );
+  const validation = validateScenarioPatch(
+    fixtureForPlan(projection, state.activePlan),
+    action.deterministicForwardPatch,
+  );
+  if (!validation.valid || validation.hardViolations.length !== 0) {
+    throw new ReviewIntegrityError("Edited plan failed deterministic replay.");
+  }
+  const planCore: PlanVersion = {
+    ...validation.patchedPlan,
+    id: action.planVersionId,
+    version: state.activePlan.version + 1,
+    label: `${validation.patchedPlan.destination}家庭行程 V${state.activePlan.version + 1} Draft`,
+    status: "draft",
+    createdAt: action.occurredAt,
+    parentVersionId: state.activePlan.id,
+    sourceProposalId: proposal.id,
+    validationResult: {
+      id: `validation_${proposal.id}`,
+      valid: true,
+      hardViolationIds: [],
+      checkedAt: action.occurredAt,
+    },
+  };
+  delete planCore.planContentSignature;
+  delete planCore.dreamOutputSignature;
+  delete planCore.auditSignature;
+  const afterSignature = await computePlanContentSignature(planCore);
+  const expected: PlanReviewAction = {
+    ...action,
+    id: await nextReviewId("edit_plan", action.idempotencyKey, state.auditSignature),
+    targetKind: "plan",
+    action: "edit_plan",
+    actor: "user",
+    occurredAt: projection.reviewIntegrity.result.run.fixedClock,
+    deterministicInversePatch: inversePatch,
+    beforePlanSignature: state.planContentSignature,
+    afterPlanSignature: afterSignature,
+  };
+  assertReplayAction(action, expected);
+  const auditSignature = await nextAuditSignature(
+    state.auditSignature,
+    expected,
+    afterSignature,
+    projection.dreamOutputSignature,
+  );
+  const editedPlan: PlanVersion = {
+    ...planCore,
+    planContentSignature: afterSignature,
+    ...(projection.dreamOutputSignature === undefined
+      ? {}
+      : { dreamOutputSignature: projection.dreamOutputSignature }),
+    auditSignature,
+  };
+  const parent = state.activePlan;
+  state.planVersions.push(editedPlan);
+  state.activePlan = editedPlan;
+  state.planContentSignature = afterSignature;
+  state.auditSignature = auditSignature;
+  state.planEffects.set(action.id, { action: expected, plan: editedPlan, parent });
+}
+
+async function replayUndoPlan(
+  projection: ReviewProjection,
+  state: ReviewReplayState,
+  action: PlanUndoReviewAction,
+): Promise<void> {
+  if (state.reversedReviews.has(action.reversalOf)) {
+    throw new ReviewIntegrityError("Plan review has more than one reversal.");
+  }
+  const effect = state.planEffects.get(action.reversalOf);
+  if (
+    effect === undefined ||
+    effect.action.action !== "accept_plan" ||
+    state.activePlan.id !== effect.plan.id
+  ) {
+    throw new ReviewIntegrityError("Plan reversal target is missing or is not the active leaf.");
+  }
+  const acceptedSignature = await computePlanContentSignature(effect.plan);
+  const parentSignature = await computePlanContentSignature(effect.parent);
+  const undoKey = await sha256({
+    kind: "undo_plan_review",
+    reviewId: action.reversalOf,
+    acceptedSignature,
+    parentSignature,
+  });
+  const expected: PlanUndoReviewAction = {
+    id: await nextReviewId("undo_plan", undoKey, state.auditSignature),
+    targetKind: "plan",
+    action: "undo",
+    actor: "user",
+    occurredAt: projection.reviewIntegrity.result.run.fixedClock,
+    idempotencyKey: undoKey,
+    deterministicForwardPatch: effect.action.deterministicInversePatch,
+    deterministicInversePatch: effect.action.deterministicForwardPatch,
+    proposalId: effect.action.proposalId,
+    planVersionId: effect.action.planVersionId,
+    beforePlanSignature: acceptedSignature,
+    afterPlanSignature: parentSignature,
+    reversalOf: action.reversalOf,
+  };
+  assertReplayAction(action, expected);
+  const auditSignature = await nextAuditSignature(
+    state.auditSignature,
+    expected,
+    parentSignature,
+    projection.dreamOutputSignature,
+  );
+  const { proposal, index } = replayProposal(state, effect.action.proposalId);
+  state.proposals[index] = { ...proposal, reviewStatus: "undone" };
+  state.activePlan = expectedActivePlanView(
+    effect.parent,
+    parentSignature,
+    projection.dreamOutputSignature,
+    auditSignature,
+  );
+  state.planContentSignature = parentSignature;
+  state.auditSignature = auditSignature;
+  state.reversedReviews.add(action.reversalOf);
+}
+
+function decisionStatus(action: MemoryReviewAction["action"]): MemoryProposalStatus {
+  switch (action) {
+    case "confirm_memory":
+      return "confirmed";
+    case "reject_memory":
+      return "rejected";
+    case "defer_memory":
+      return "deferred";
+    case "expire_memory":
+      return "expired";
+    case "delete_memory":
+      return "deleted";
+  }
+}
+
+function claimForConfirmedMemory(proposal: MemoryProposal): Claim {
+  return {
+    ...proposal.candidateClaim,
+    status: "confirmed",
+    scope: "family-trip",
+    allowedUses: proposal.allowedUses,
+  };
+}
+
+function materializeMemoryDecision(
+  proposal: MemoryProposal,
+  proposalIndex: number,
+  claimsInput: readonly Claim[],
+  actionKind: MemoryReviewAction["action"],
+  occurredAt: string,
+  reason?: string,
+): MemoryMutation {
+  const nextStatus = decisionStatus(actionKind);
+  const next: MemoryProposal = {
+    ...proposal,
+    status: nextStatus,
+    decidedAt: occurredAt,
+    ...(reason === undefined ? {} : { decisionReason: reason }),
+  };
+  const claims = claimsInput.slice();
+  if (actionKind === "confirm_memory") {
+    const claim = claimForConfirmedMemory(proposal);
+    if (claims.some((item) => item.id === claim.id)) {
+      throw new ReviewIntegrityError(`Committed claim ${claim.id} already exists.`);
+    }
+    next.committedClaimId = proposal.candidateClaim.id;
+    claims.push(claim);
+  } else if (actionKind === "delete_memory" && proposal.committedClaimId !== undefined) {
+    if (proposal.committedClaimId !== proposal.candidateClaim.id) {
+      throw new ReviewIntegrityError("Committed memory claim identity was hijacked.");
+    }
+    const claimIndex = claims.findIndex(
+      (claim) => claim.id === proposal.candidateClaim.id,
+    );
+    if (claimIndex < 0) {
+      throw new ReviewIntegrityError("Committed memory claim is missing during delete.");
+    }
+    claims[claimIndex] = {
+      ...claims[claimIndex]!,
+      status: "invalidated",
+      invalidatedAt: occurredAt,
+    };
+  }
+  return makeMemoryMutation(
+    proposal,
+    next,
+    claimsInput,
+    claims,
+    proposalIndex,
+    actionKind,
+  );
+}
+
+async function replayMemoryDecision(
+  projection: ReviewProjection,
+  state: ReviewReplayState,
+  action: MemoryReviewAction,
+): Promise<void> {
+  const beforeClaims = state.claims.slice();
+  const { proposal, index } = replayMemoryProposal(state, action.memoryProposalId);
+  const signed = projection.reviewIntegrity.result.memoryProposals.find(
+    (item) => item.id === proposal.id,
+  );
+  if (signed === undefined || !sameMemoryIdentity(proposal, signed)) {
+    throw new ReviewIntegrityError("Memory review no longer matches its signed candidate.");
+  }
+  if (
+    ["confirm_memory", "reject_memory", "defer_memory"].includes(action.action) &&
+    proposal.status !== "needs_confirmation"
+  ) {
+    throw new ReviewIntegrityError("Memory decision did not start from needs_confirmation.");
+  }
+  const clock = requireInstant(
+    projection.reviewIntegrity.result.run.fixedClock,
+    "Dream run fixed clock",
+  );
+  if (
+    action.action === "expire_memory" &&
+    (proposal.status !== "needs_confirmation" && proposal.status !== "deferred")
+  ) {
+    throw new ReviewIntegrityError("Expired memory did not start pending or deferred.");
+  }
+  if (
+    action.action === "expire_memory" &&
+    requireInstant(proposal.expiresAt, "Memory proposal expiry") > clock
+  ) {
+    throw new ReviewIntegrityError("Memory expiration action ran before its TTL.");
+  }
+  if (
+    action.action === "delete_memory" &&
+    (proposal.status === "deleted" || proposal.status === "undone")
+  ) {
+    throw new ReviewIntegrityError("Deleted memory was already terminal.");
+  }
+  const reason =
+    action.action === "expire_memory" ? "deterministic_expiry" : action.reason;
+  const mutation = materializeMemoryDecision(
+    proposal,
+    index,
+    state.claims,
+    action.action,
+    projection.reviewIntegrity.result.run.fixedClock,
+    reason,
+  );
+  const nextStatus = decisionStatus(action.action);
+  const reviewKey = await sha256({
+    kind: action.action,
+    memoryProposalId: proposal.id,
+    memoryIdempotencyKey: signed.idempotencyKey,
+    priorStatus: proposal.status,
+    nextStatus,
+    ...(reason === undefined ? {} : { reason }),
+  });
+  const expected: MemoryReviewAction = {
+    id: await nextReviewId(action.action, reviewKey, state.auditSignature),
+    targetKind: "memory",
+    action: action.action,
+    actor: action.action === "expire_memory" ? "system" : "user",
+    ...(reason === undefined ? {} : { reason }),
+    occurredAt: projection.reviewIntegrity.result.run.fixedClock,
+    idempotencyKey: reviewKey,
+    deterministicForwardPatch: mutation.forwardPatch,
+    deterministicInversePatch: mutation.inversePatch,
+    memoryProposalId: proposal.id,
+  };
+  assertReplayAction(action, expected);
+  const auditSignature = await nextAuditSignature(
+    state.auditSignature,
+    expected,
+    state.planContentSignature,
+    projection.dreamOutputSignature,
+  );
+  state.memoryProposals[index] = mutation.memoryProposal;
+  state.claims = mutation.claims;
+  state.auditSignature = auditSignature;
+  state.memoryEffects.set(action.id, {
+    action: expected,
+    beforeProposal: proposal,
+    afterProposal: mutation.memoryProposal,
+    beforeClaims,
+    afterClaims: mutation.claims,
+  });
+}
+
+async function replayUndoMemory(
+  projection: ReviewProjection,
+  state: ReviewReplayState,
+  action: Extract<ReviewAction, { targetKind: "memory"; action: "undo" }>,
+): Promise<void> {
+  if (state.reversedReviews.has(action.reversalOf)) {
+    throw new ReviewIntegrityError("Memory review has more than one reversal.");
+  }
+  const effect = state.memoryEffects.get(action.reversalOf);
+  if (effect === undefined || effect.action.memoryProposalId !== action.memoryProposalId) {
+    throw new ReviewIntegrityError("Memory reversal target is missing or mismatched.");
+  }
+  const { proposal, index } = replayMemoryProposal(state, action.memoryProposalId);
+  if (!canonicalEqual(proposal, effect.afterProposal)) {
+    throw new ReviewIntegrityError("Memory reversal target has a successor.");
+  }
+  const clock = requireInstant(
+    projection.reviewIntegrity.result.run.fixedClock,
+    "Dream run fixed clock",
+  );
+  let restored: MemoryProposal;
+  let claims: Claim[];
+  if (effect.action.action === "confirm_memory") {
+    restored = {
+      ...proposal,
+      status: "undone",
+      decidedAt: projection.reviewIntegrity.result.run.fixedClock,
+      decisionReason: `reversed:${action.reversalOf}`,
+    };
+    claims = state.claims.map((claim) =>
+      claim.id === proposal.candidateClaim.id
+        ? {
+            ...claim,
+            status: "invalidated" as const,
+            invalidatedAt: projection.reviewIntegrity.result.run.fixedClock,
+          }
+        : claim,
+    );
+  } else {
+    if (
+      effect.action.action === "expire_memory" &&
+      requireInstant(effect.beforeProposal.expiresAt, "Memory proposal expiry") <= clock
+    ) {
+      throw new ReviewIntegrityError(
+        "Expired memory cannot be reversed into an already-expired pending state.",
+      );
+    }
+    restored = effect.beforeProposal;
+    claims = effect.beforeClaims;
+  }
+  const mutation = makeMemoryMutation(
+    proposal,
+    restored,
+    state.claims,
+    claims,
+    index,
+    "undo",
+  );
+  const restoredStatus = restored.status;
+  const undoKey = await sha256({
+    kind: "undo_memory_review",
+    reviewId: action.reversalOf,
+    memoryProposalId: proposal.id,
+    restoredStatus,
+  });
+  const expected: Extract<ReviewAction, { targetKind: "memory"; action: "undo" }> = {
+    id: await nextReviewId("undo_memory", undoKey, state.auditSignature),
+    targetKind: "memory",
+    action: "undo",
+    actor: "user",
+    occurredAt: projection.reviewIntegrity.result.run.fixedClock,
+    idempotencyKey: undoKey,
+    deterministicForwardPatch: mutation.forwardPatch,
+    deterministicInversePatch: mutation.inversePatch,
+    memoryProposalId: proposal.id,
+    reversalOf: action.reversalOf,
+  };
+  assertReplayAction(action, expected);
+  const auditSignature = await nextAuditSignature(
+    state.auditSignature,
+    expected,
+    state.planContentSignature,
+    projection.dreamOutputSignature,
+  );
+  state.memoryProposals[index] = mutation.memoryProposal;
+  state.claims = mutation.claims;
+  state.auditSignature = auditSignature;
+  state.reversedReviews.add(action.reversalOf);
+}
+
+function assertUniqueIds(
+  values: readonly { id: string }[],
+  label: string,
+): void {
+  if (new Set(values.map((item) => item.id)).size !== values.length) {
+    throw new ReviewIntegrityError(`${label} contains duplicate IDs.`);
+  }
+}
+
+export async function verifyReviewProjection(
+  projectionInput: LabProjection,
+): Promise<void> {
+  const projection = reviewProjectionOf(
+    snapshotPlainData(projectionInput, "projection"),
+  );
+  const { fixture, result, locale } = projection.reviewIntegrity;
+  await validateSignedBaseline(fixture, result, locale);
+  if (result.dreamOutputSignature === undefined) {
+    throw new ReviewIntegrityError("Signed baseline dream output is missing.");
+  }
+  if (
+    projection.id !==
+      domainIds.labProjection(`projection_${fixture.id.replace(/^fixture_/u, "")}`) ||
+    projection.fixtureId !== fixture.id ||
+    !canonicalEqual(projection.episodes, fixture.episodes) ||
+    !canonicalEqual(projection.sources, fixture.sources) ||
+    !canonicalEqual(projection.evidenceAnchors, fixture.evidenceAnchors) ||
+    !canonicalEqual(projection.constraints, fixture.constraints) ||
+    !canonicalEqual(projection.inventory, fixture.inventory) ||
+    !canonicalEqual(projection.dreamRuns, [result.run]) ||
+    !canonicalEqual(projection.conflicts, result.conflicts) ||
+    !canonicalEqual(projection.hypotheses, result.hypotheses) ||
+    !canonicalEqual(projection.scenarios, result.scenarios) ||
+    projection.snapshotSignature !== result.inputSnapshotSignature ||
+    projection.dreamOutputSignature !== result.dreamOutputSignature
+  ) {
+    throw new ReviewIntegrityError(
+      "Projection immutable signed snapshot payload failed baseline integrity validation.",
+    );
+  }
+  assertUniqueIds(projection.planVersions, "Plan history");
+  assertUniqueIds(projection.proposals, "Proposal projection");
+  assertUniqueIds(projection.memoryProposals, "Memory proposal projection");
+  assertUniqueIds(projection.reviewActions, "Review audit ledger");
+
+  const genesisAudit = await genesisAuditFor(fixture, result);
+  const basePlan: PlanVersion = {
+    ...fixture.plan,
+    planContentSignature: result.planContentSignature,
+    dreamOutputSignature: result.dreamOutputSignature,
+    auditSignature: genesisAudit,
+  };
+  const state: ReviewReplayState = {
+    planVersions: [basePlan],
+    activePlan: basePlan,
+    proposals: snapshotPlainData(result.proposals, "replay.proposals"),
+    memoryProposals: snapshotPlainData(
+      result.memoryProposals,
+      "replay.memoryProposals",
+    ),
+    claims: snapshotPlainData(
+      mergedBaselineClaims(fixture, result),
+      "replay.claims",
+    ),
+    planContentSignature: result.planContentSignature,
+    auditSignature: genesisAudit,
+    planEffects: new Map(),
+    memoryEffects: new Map(),
+    reversedReviews: new Set(),
+  };
+  for (const action of projection.reviewActions) {
+    if (action.targetKind === "plan") {
+      if (action.action === "accept_plan") {
+        await replayAcceptPlan(projection, state, action);
+      } else if (action.action === "edit_plan") {
+        await replayEditPlan(projection, state, action);
+      } else if (action.action === "undo") {
+        await replayUndoPlan(projection, state, action);
+      } else {
+        throw new ReviewIntegrityError(
+          `Unsupported plan ledger action ${action.action}.`,
+        );
+      }
+    } else if (action.action === "undo") {
+      await replayUndoMemory(projection, state, action);
+    } else {
+      await replayMemoryDecision(projection, state, action);
+    }
+  }
+  const tail = projection.reviewActions.at(-1);
+  if (
+    !canonicalEqual(projection.planVersions, state.planVersions) ||
+    !canonicalEqual(projection.activePlan, state.activePlan) ||
+    !canonicalEqual(projection.proposals, state.proposals) ||
+    !canonicalEqual(projection.memoryProposals, state.memoryProposals) ||
+    !canonicalEqual(projection.claims, state.claims) ||
+    projection.planContentSignature !== state.planContentSignature ||
+    projection.auditSignature !== state.auditSignature ||
+    (tail === undefined
+      ? projection.lastReview !== undefined
+      : !canonicalEqual(projection.lastReview, tail))
+  ) {
+    throw new ReviewIntegrityError(
+      "Review audit integrity replay does not reproduce the materialized projection.",
+    );
+  }
 }
 
 async function assertProposalReady(
@@ -606,6 +1742,7 @@ async function assertProposalReady(
   patchedPlan: PlanVersion;
   inversePatch: PlanPatchOperation[];
 }> {
+  await verifyReviewProjection(projection);
   await assertProjectionPlanIntegrity(projection);
   if (projection.activePlan.id !== proposal.basePlanVersionId) {
     throw new StaleProposalError("Proposal base plan head is stale.");
@@ -649,7 +1786,7 @@ async function assertProposalReady(
   }
   assertSafePlanPatch(proposal.planDiff);
 
-  const fixture = buildFixture(projection, run);
+  const fixture = fixtureForPlan(reviewProjectionOf(projection), projection.activePlan);
   const validation = validateScenarioPatch(fixture, proposal.planDiff);
   if (!validation.valid || validation.hardViolations.length !== 0) {
     throw new ReviewStateError("Proposal patch does not satisfy hard constraints.");
@@ -736,10 +1873,7 @@ export async function acceptProposal(
     proposal,
   );
 
-  const planId = domainIds.planVersion("plan_version_tokyo_v4_draft");
-  if (projection.planVersions.some((item) => item.id === planId)) {
-    throw new StaleProposalError("Plan V4 draft already exists; proposal is stale.");
-  }
+  const planId = nextAcceptedPlanId(projection.planVersions, proposal);
   const planCore: PlanVersion = {
     ...patchedPlan,
     id: planId,
@@ -837,7 +1971,9 @@ function sameMemoryIdentity(left: MemoryProposal, right: MemoryProposal): boolea
 async function assertMemoryIntegrity(
   projection: LabProjection,
   proposal: MemoryProposal,
+  requireCurrent = true,
 ): Promise<{ stored: MemoryProposal; run: DreamRun; clock: number }> {
+  await verifyReviewProjection(projection);
   const stored = projection.memoryProposals.find((item) => item.id === proposal.id);
   if (stored === undefined || !sameMemoryIdentity(stored, proposal)) {
     throw new ReviewIntegrityError("Memory proposal input is tampered or stale.");
@@ -875,18 +2011,20 @@ async function assertMemoryIntegrity(
   ) {
     throw new ReviewIntegrityError("Candidate memory scope or allowed uses are unsafe.");
   }
-  assertCurrentWindow(
-    clock,
-    `Memory proposal ${proposal.id}`,
-    proposal.proposedAt,
-    proposal.expiresAt,
-  );
-  assertCurrentWindow(
-    clock,
-    `Candidate claim ${proposal.candidateClaim.id}`,
-    proposal.candidateClaim.validFrom,
-    proposal.candidateClaim.validTo,
-  );
+  if (requireCurrent) {
+    assertCurrentWindow(
+      clock,
+      `Memory proposal ${proposal.id}`,
+      proposal.proposedAt,
+      proposal.expiresAt,
+    );
+    assertCurrentWindow(
+      clock,
+      `Candidate claim ${proposal.candidateClaim.id}`,
+      proposal.candidateClaim.validFrom,
+      proposal.candidateClaim.validTo,
+    );
+  }
   if (
     requireInstant(
       proposal.candidateClaim.recordedAt,
@@ -929,11 +2067,21 @@ async function appendMemoryDecision(
   actionKind: MemoryReviewAction["action"],
   run: DreamRun,
   reason?: string,
-  claim?: Claim,
 ): Promise<ReviewProjection> {
   const index = projection.memoryProposals.findIndex((item) => item.id === proposal.id);
   if (index < 0) throw new ReviewIntegrityError("Memory proposal is missing.");
   const prior = projection.memoryProposals[index]!;
+  if (decisionStatus(actionKind) !== nextStatus) {
+    throw new ReviewIntegrityError("Memory decision status does not match its action.");
+  }
+  const mutation = materializeMemoryDecision(
+    prior,
+    index,
+    projection.claims,
+    actionKind,
+    run.fixedClock,
+    reason,
+  );
   const reviewKey = await sha256({
     kind: actionKind,
     memoryProposalId: proposal.id,
@@ -950,22 +2098,8 @@ async function appendMemoryDecision(
     ...(reason === undefined ? {} : { reason }),
     occurredAt: run.fixedClock,
     idempotencyKey: reviewKey,
-    deterministicForwardPatch: [
-      {
-        id: `memory_${actionKind}_status`,
-        op: "replace",
-        path: `/memoryProposals/${index}/status`,
-        value: nextStatus,
-      },
-    ],
-    deterministicInversePatch: [
-      {
-        id: `memory_${actionKind}_inverse_status`,
-        op: "replace",
-        path: `/memoryProposals/${index}/status`,
-        value: prior.status,
-      },
-    ],
+    deterministicForwardPatch: mutation.forwardPatch,
+    deterministicInversePatch: mutation.inversePatch,
     memoryProposalId: proposal.id,
   };
   const auditSignature = await nextAuditSignature(
@@ -975,24 +2109,11 @@ async function appendMemoryDecision(
     projection.dreamOutputSignature,
   );
   const memoryProposals = projection.memoryProposals.slice();
-  memoryProposals[index] = {
-    ...prior,
-    status: nextStatus,
-    decidedAt: run.fixedClock,
-    ...(reason === undefined ? {} : { decisionReason: reason }),
-    ...(claim === undefined ? {} : { committedClaimId: claim.id }),
-  };
-  const claims = projection.claims.slice();
-  if (claim !== undefined) {
-    if (claims.some((item) => item.id === claim.id)) {
-      throw new ReviewIntegrityError(`Committed claim ${claim.id} already exists.`);
-    }
-    claims.push(claim);
-  }
+  memoryProposals[index] = mutation.memoryProposal;
   const next: LabProjection = {
     ...projection,
     memoryProposals,
-    claims,
+    claims: mutation.claims,
     reviewActions: [...projection.reviewActions, action],
     auditSignature,
   };
@@ -1005,33 +2126,23 @@ export async function confirmMemory(
 ): Promise<ReviewProjection> {
   const projection = snapshotPlainData(projectionInput, "projection");
   const proposal = snapshotPlainData(proposalInput, "memoryProposal");
+  const integrity = await assertMemoryIntegrity(projection, proposal);
   const duplicate = memoryActionFor(projection, proposal.id, "confirm_memory");
-  const stored = projection.memoryProposals.find((item) => item.id === proposal.id);
   if (
     duplicate !== undefined &&
-    stored?.status === "confirmed" &&
-    sameMemoryIdentity(stored, proposal)
+    integrity.stored.status === "confirmed"
   ) {
     return projection as ReviewProjection;
   }
-  const integrity = await assertMemoryIntegrity(projection, proposal);
   if (integrity.stored.status !== "needs_confirmation") {
     throw new ReviewStateError("Memory confirmation requires needs_confirmation state.");
   }
-  const claim: Claim = {
-    ...proposal.candidateClaim,
-    status: "confirmed",
-    scope: "family-trip",
-    allowedUses: proposal.allowedUses,
-  };
   return appendMemoryDecision(
     projection,
     proposal,
     "confirmed",
     "confirm_memory",
     integrity.run,
-    undefined,
-    claim,
   );
 }
 
@@ -1080,35 +2191,25 @@ export async function expireMemory(
 ): Promise<ReviewProjection> {
   const projection = snapshotPlainData(projectionInput, "projection");
   const proposal = snapshotPlainData(proposalInput, "memoryProposal");
-  const stored = projection.memoryProposals.find((item) => item.id === proposal.id);
-  if (stored === undefined || !sameMemoryIdentity(stored, proposal)) {
-    throw new ReviewIntegrityError("Memory proposal input is tampered or stale.");
-  }
-  if (stored.status !== "needs_confirmation" && stored.status !== "deferred") {
+  const integrity = await assertMemoryIntegrity(projection, proposal, false);
+  if (
+    integrity.stored.status !== "needs_confirmation" &&
+    integrity.stored.status !== "deferred"
+  ) {
     throw new ReviewStateError("Only pending or deferred memory can expire.");
   }
-  const run = latestRunForProjection(projection);
-  const clock = requireInstant(run.fixedClock, "Dream run fixed clock");
-  if (requireInstant(proposal.expiresAt, "Memory proposal expiry") > clock) {
+  if (
+    requireInstant(proposal.expiresAt, "Memory proposal expiry") >
+    integrity.clock
+  ) {
     throw new ReviewStateError("Memory proposal is current and not expired.");
-  }
-  const expectedKey = await sha256({
-    kind: "memory_proposal",
-    inputSnapshotSignature: projection.snapshotSignature,
-    candidateClaim: proposal.candidateClaim,
-    supportEvidenceAnchorIds: proposal.supportEvidenceAnchors.map((item) => item.id),
-    counterEvidenceAnchorIds: proposal.counterEvidenceAnchors.map((item) => item.id),
-    status: "needs_confirmation",
-  });
-  if (expectedKey !== proposal.idempotencyKey) {
-    throw new ReviewIntegrityError("Memory proposal idempotency integrity failed.");
   }
   return appendMemoryDecision(
     projection,
     proposal,
     "expired",
     "expire_memory",
-    run,
+    integrity.run,
     "deterministic_expiry",
   );
 }
@@ -1120,11 +2221,11 @@ export async function deleteMemory(
 ): Promise<ReviewProjection> {
   const projection = snapshotPlainData(projectionInput, "projection");
   const proposal = snapshotPlainData(proposalInput, "memoryProposal");
-  const integrity = await assertMemoryIntegrity(projection, proposal);
+  const integrity = await assertMemoryIntegrity(projection, proposal, false);
   if (integrity.stored.status === "deleted" || integrity.stored.status === "undone") {
     throw new ReviewStateError("Memory proposal is already deleted or undone.");
   }
-  const next = await appendMemoryDecision(
+  return appendMemoryDecision(
     projection,
     proposal,
     "deleted",
@@ -1132,20 +2233,6 @@ export async function deleteMemory(
     integrity.run,
     reason,
   );
-  if (integrity.stored.committedClaimId === undefined) return next;
-  const claimIndex = next.claims.findIndex(
-    (item) => item.id === integrity.stored.committedClaimId,
-  );
-  if (claimIndex < 0) {
-    throw new ReviewIntegrityError("Committed memory claim is missing during delete.");
-  }
-  const claims = next.claims.slice();
-  claims[claimIndex] = {
-    ...claims[claimIndex]!,
-    status: "invalidated",
-    invalidatedAt: integrity.run.fixedClock,
-  };
-  return snapshotPlainData({ ...next, claims }, "deletedMemoryProjection");
 }
 
 export async function undoPlanReview(
@@ -1153,6 +2240,7 @@ export async function undoPlanReview(
   reviewId: ReviewActionId,
 ): Promise<ReviewProjection | PlanUndoResolution> {
   const projection = snapshotPlainData(projectionInput, "projection");
+  await verifyReviewProjection(projection);
   const target = projection.reviewActions.find((item) => item.id === reviewId);
   if (
     target === undefined ||
@@ -1241,9 +2329,7 @@ export async function undoPlanReview(
   const next: LabProjection = {
     ...projection,
     activePlan,
-    planVersions: projection.planVersions.map((item) =>
-      item.id === parent.id ? activePlan : item,
-    ),
+    planVersions: projection.planVersions,
     proposals: projection.proposals.map((item) =>
       item.id === target.proposalId ? { ...item, reviewStatus: "undone" } : item,
     ),
@@ -1254,27 +2340,48 @@ export async function undoPlanReview(
   return snapshotPlainData(withLastReview(next, action), "undonePlanProjection");
 }
 
-function inverseMemoryStatus(action: MemoryReviewAction): MemoryProposalStatus {
-  const operation = action.deterministicInversePatch.find((item) =>
-    item.path.endsWith("/status"),
+function memoryProposalFromInverse(
+  action: MemoryReviewAction,
+  proposalIndex: number,
+): MemoryProposal {
+  const operation = action.deterministicInversePatch.find(
+    (item) => item.path === `/memoryProposals/${proposalIndex}`,
   );
-  if (
-    operation === undefined ||
-    operation.op === "remove" ||
-    typeof operation.value !== "string" ||
-    ![
-      "needs_confirmation",
-      "confirmed",
-      "rejected",
-      "deferred",
-      "expired",
-      "deleted",
-      "undone",
-    ].includes(operation.value)
-  ) {
-    throw new ReviewIntegrityError("Memory review inverse status is invalid.");
+  if (operation === undefined || operation.op === "remove") {
+    throw new ReviewIntegrityError("Memory review inverse proposal is invalid.");
   }
-  return operation.value as MemoryProposalStatus;
+  return snapshotPlainData(
+    operation.value as unknown as MemoryProposal,
+    "memoryInverse.proposal",
+  );
+}
+
+function applyClaimPatch(
+  claimsInput: readonly Claim[],
+  patch: readonly PlanPatchOperation[],
+): Claim[] {
+  const claims = claimsInput.slice();
+  for (const operation of patch) {
+    if (!operation.path.startsWith("/claims/")) continue;
+    const index = Number(operation.path.split("/").at(-1));
+    if (!Number.isSafeInteger(index) || index < 0 || index > claims.length) {
+      throw new ReviewIntegrityError("Memory claim patch index is invalid.");
+    }
+    if (operation.op === "remove") {
+      if (index >= claims.length) {
+        throw new ReviewIntegrityError("Memory claim removal is out of bounds.");
+      }
+      claims.splice(index, 1);
+    } else if (operation.op === "add") {
+      claims.splice(index, 0, operation.value as unknown as Claim);
+    } else {
+      if (index >= claims.length) {
+        throw new ReviewIntegrityError("Memory claim replacement is out of bounds.");
+      }
+      claims[index] = operation.value as unknown as Claim;
+    }
+  }
+  return snapshotPlainData(claims, "patchedClaims");
 }
 
 export async function undoMemoryReview(
@@ -1282,6 +2389,7 @@ export async function undoMemoryReview(
   reviewId: ReviewActionId,
 ): Promise<ReviewProjection> {
   const projection = snapshotPlainData(projectionInput, "projection");
+  await verifyReviewProjection(projection);
   const targetIndex = projection.reviewActions.findIndex(
     (item) => item.id === reviewId,
   );
@@ -1318,8 +2426,47 @@ export async function undoMemoryReview(
     throw new ReviewIntegrityError("Memory proposal is missing during undo.");
   }
   const run = latestRunForProjection(projection);
-  const restoredStatus =
-    target.action === "confirm_memory" ? "undone" : inverseMemoryStatus(target);
+  const current = projection.memoryProposals[proposalIndex]!;
+  let restored: MemoryProposal;
+  let claims: Claim[];
+  if (target.action === "confirm_memory") {
+    restored = {
+      ...current,
+      status: "undone",
+      decidedAt: run.fixedClock,
+      decisionReason: `reversed:${reviewId}`,
+    };
+    claims = projection.claims.map((claim) =>
+      claim.id === current.candidateClaim.id
+        ? {
+            ...claim,
+            status: "invalidated" as const,
+            invalidatedAt: run.fixedClock,
+          }
+        : claim,
+    );
+  } else {
+    restored = memoryProposalFromInverse(target, proposalIndex);
+    if (
+      target.action === "expire_memory" &&
+      requireInstant(restored.expiresAt, "Memory proposal expiry") <=
+        requireInstant(run.fixedClock, "Dream run fixed clock")
+    ) {
+      throw new ReviewStateError(
+        "Expired memory cannot be restored to an already-expired pending state.",
+      );
+    }
+    claims = applyClaimPatch(projection.claims, target.deterministicInversePatch);
+  }
+  const restoredStatus = restored.status;
+  const mutation = makeMemoryMutation(
+    current,
+    restored,
+    projection.claims,
+    claims,
+    proposalIndex,
+    "undo",
+  );
   const undoKey = await sha256({
     kind: "undo_memory_review",
     reviewId,
@@ -1333,34 +2480,13 @@ export async function undoMemoryReview(
     actor: "user" as const,
     occurredAt: run.fixedClock,
     idempotencyKey: undoKey,
-    deterministicForwardPatch: target.deterministicInversePatch,
-    deterministicInversePatch: target.deterministicForwardPatch,
+    deterministicForwardPatch: mutation.forwardPatch,
+    deterministicInversePatch: mutation.inversePatch,
     memoryProposalId: target.memoryProposalId,
     reversalOf: reviewId,
   };
   const memoryProposals = projection.memoryProposals.slice();
-  memoryProposals[proposalIndex] = {
-    ...memoryProposals[proposalIndex]!,
-    status: restoredStatus,
-    decidedAt: run.fixedClock,
-    decisionReason: `reversed:${reviewId}`,
-  };
-  const claims = projection.claims.map((claim) => {
-    if (claim.id !== memoryProposals[proposalIndex]!.committedClaimId) return claim;
-    if (target.action === "confirm_memory") {
-      return {
-        ...claim,
-        status: "invalidated" as const,
-        invalidatedAt: run.fixedClock,
-      };
-    }
-    if (restoredStatus === "confirmed") {
-      const restored = { ...claim, status: "confirmed" as const };
-      delete restored.invalidatedAt;
-      return restored;
-    }
-    return claim;
-  });
+  memoryProposals[proposalIndex] = mutation.memoryProposal;
   const auditSignature = await nextAuditSignature(
     projection.auditSignature,
     action,
@@ -1370,7 +2496,7 @@ export async function undoMemoryReview(
   const next: LabProjection = {
     ...projection,
     memoryProposals,
-    claims,
+    claims: mutation.claims,
     reviewActions: [...projection.reviewActions, action],
     auditSignature,
   };
