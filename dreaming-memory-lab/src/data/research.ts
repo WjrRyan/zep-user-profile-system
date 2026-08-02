@@ -47,7 +47,7 @@ export interface ResearchSource {
   url: string;
   publisher: string;
   publishedAt?: string;
-  accessedAt: "2026-08-01";
+  accessedAt: "2026-08-02";
   evidenceLevel: ResearchEvidenceLevel;
   note: string;
 }
@@ -111,7 +111,7 @@ export interface ResearchDataset {
   meta: {
     title: string;
     locale: "zh-CN";
-    researchedAt: "2026-08-01";
+    researchedAt: "2026-08-02";
     runtimeFetch: false;
     scope: string;
     coreConclusion: string;
@@ -125,7 +125,7 @@ export interface ResearchDataset {
   boundaryNotes: readonly ResearchStatement[];
 }
 
-const ACCESSED_AT = "2026-08-01" as const;
+const ACCESSED_AT = "2026-08-02" as const;
 
 export const researchSources = [
   {
@@ -296,6 +296,15 @@ export const researchSources = [
     accessedAt: ACCESSED_AT,
     evidenceLevel: "official_source_repository",
     note: "仓库声明 2026-04 算法改为 single-pass ADD-only extraction、entity linking、multi-signal 与 temporal retrieval。",
+  },
+  {
+    id: "source_mem0_expiration",
+    title: "Memory Expiration in Mem0",
+    url: "https://docs.mem0.ai/platform/features/memory-expiration",
+    publisher: "Mem0",
+    accessedAt: ACCESSED_AT,
+    evidenceLevel: "official_product_documentation",
+    note: "说明 expiration_date 只会让过期记忆停止出现在列表式读取中，不等于物理删除；并区分 expiration、decay 与 delete。",
   },
   {
     id: "source_mem0_paper_2025",
@@ -815,7 +824,7 @@ export const researchEntries = [
     product: "Mem0",
     category: "memory_infrastructure",
     maturity: "developer_framework",
-    terminology: ["memory layer", "ADD-only extraction", "entity linking", "temporal retrieval"],
+    terminology: ["memory layer", "ADD-only extraction", "entity linking", "temporal retrieval", "expiration"],
     summary: "通用 Agent 记忆层；当前公开仓库的 2026 算法与 2025 论文存在重要版本差异，必须分开解读。",
     mechanics: {
       trigger: "应用调用 add/search；具体后台调度由集成方式决定。",
@@ -823,7 +832,7 @@ export const researchEntries = [
       processing: "当前仓库称为单次 ADD-only 抽取，加 entity linking、多信号检索与时间感知排序。",
       output: "累积 memories 与检索结果。",
       reviewAndCommit: "SDK 提供管理接口，但当前 ADD-only 主算法不以就地更新/删除旧事实为核心。",
-      temporalAndProvenance: "当前仓库声称 temporal retrieval；旧记录累积意味着应用仍需判断冲突与当前性。",
+      temporalAndProvenance: "当前仓库声称 temporal retrieval；expiration_date 可隐藏过期记录但不删除，旧记录累积意味着应用仍需判断冲突与当前性。",
     },
     statements: [
       {
@@ -839,6 +848,13 @@ export const researchEntries = [
         confidence: "high",
         text: "2025 论文描述动态提取、合并和图记忆，不能直接代表 2026 当前仓库实现。",
         sourceIds: ["source_mem0_repo_2026", "source_mem0_paper_2025"],
+      },
+      {
+        id: "statement_mem0_expiration_semantics",
+        kind: "official_fact",
+        confidence: "high",
+        text: "Mem0 的 expiration 会在日期到期后从 search/get_all 隐藏记忆，但记录仍保留且可按 ID 读取；它与 decay 和 delete 是不同语义。",
+        sourceIds: ["source_mem0_expiration"],
       },
       {
         id: "statement_mem0_benchmark_claim",
@@ -866,7 +882,7 @@ export const researchEntries = [
         sourceIds: ["source_mem0_repo_2026", "source_mem0_paper_2025"],
       },
     ],
-    sourceIds: ["source_mem0_repo_2026", "source_mem0_paper_2025"],
+    sourceIds: ["source_mem0_repo_2026", "source_mem0_expiration", "source_mem0_paper_2025"],
   },
   {
     id: "entry_booking_ai_trip_planner",
@@ -1279,7 +1295,7 @@ export const comparisonRows = [
     cells: [
       { dimensionId: "dimension_background_synthesis", assessment: "partial", summary: "记忆添加可异步集成，但当前主张聚焦 single-pass ADD。", sourceIds: ["source_mem0_repo_2026"] },
       { dimensionId: "dimension_copy_on_write", assessment: "absent", summary: "不是独立 Dream output store 模型。", sourceIds: ["source_mem0_repo_2026"] },
-      { dimensionId: "dimension_temporal_provenance", assessment: "partial", summary: "声称 temporal retrieval；逐条来源与有效期能力依配置而定。", sourceIds: ["source_mem0_repo_2026"] },
+      { dimensionId: "dimension_temporal_provenance", assessment: "partial", summary: "提供 temporal retrieval 与可逆 expiration；逐条来源闭包仍由应用验证。", sourceIds: ["source_mem0_repo_2026", "source_mem0_expiration"] },
       { dimensionId: "dimension_human_control", assessment: "partial", summary: "API/SDK 可管理 memories，但无统一确认状态机。", sourceIds: ["source_mem0_repo_2026"] },
       { dimensionId: "dimension_hypothesis_separation", assessment: "not_disclosed", summary: "当前公开主算法没有 claim/hypothesis 分层。", sourceIds: ["source_mem0_repo_2026"] },
       { dimensionId: "dimension_dynamic_ota_grounding", assessment: "absent", summary: "通用 memory layer。", sourceIds: ["source_mem0_repo_2026"] },
@@ -1426,7 +1442,7 @@ export const researchDataset = {
   meta: {
     title: "OTA Travel Agent Dreaming：行业研究与设计证据集",
     locale: "zh-CN",
-    researchedAt: "2026-08-01",
+    researchedAt: "2026-08-02",
     runtimeFetch: false,
     scope: "面向 AI 产品经理与技术研发团队，聚焦后台记忆综合、证据/时间治理、人工审阅和 OTA 交易边界。",
     coreConclusion: "LLM 可以帮助 Agent 做梦，但证据、时间、约束和人的决定负责让它安全地醒来。",

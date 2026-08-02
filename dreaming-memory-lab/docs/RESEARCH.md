@@ -1,6 +1,6 @@
 # Dreaming 记忆系统行业与学术调研
 
-> **Status:** 研究快照，来源于 2026-08-01 访问的一级资料；厂商能力与页面可能快速变化，公开发布前应重新核链。<br>
+> **Status:** 研究快照；2026-08-02 已重新访问关键一级资料。厂商能力与页面可能快速变化，公开发布前仍应重新核链。<br>
 > **Audience:** AI 产品经理、记忆/Agent 研发、评测、安全与战略团队。<br>
 > **Source of truth:** [批准版设计规格](../../docs/superpowers/specs/2026-08-01-ota-dreaming-memory-lab-design.md) · [实施计划](../../docs/superpowers/plans/2026-08-01-ota-dreaming-memory-lab.md)<br>
 > **Scope:** “Dreaming”及相邻的后台记忆整合、离线计算、时序记忆、OTA Agent 产品信号与评测方法。<br>
@@ -45,7 +45,7 @@ OTA 场景把这些问题放大：同行人、无障碍需求和预算会变化�
 | OpenClaw Dreaming | light / REM / deep 分层；持久写入集中在 deep；强调 provenance/taint gate 与 Dream Diary | 分层成本、写入门、可审计日记 | D：前沿实现叙事，不可当作行业成熟基线 |
 | Zep Graphiti | Episode 构建时序知识图谱，保留来源，并用双时间/失效处理变化事实 | Episode/Claim/SourceRef、valid-time 与 transaction-time、历史不覆盖当前 | A/C：是时序记忆邻近技术，不等于 Dreaming |
 | LangMem | 支持热路径和后台提取、合并、更新记忆 | 将实时提取与后台 consolidation 分工 | A：开发框架模式；质量依赖应用 schema 与策略 |
-| Mem0 | expiration 到期后不再返回，但与 decay 和 deletion 区分 | 将“过期不可用”“置信衰减”“用户删除”分开 | A：生命周期语义借鉴，不代表数据已物理删除 |
+| Mem0 | 2026 公开主路径强调 single-pass ADD-only 与 temporal retrieval；`expiration_date` 到期后从列表式读取隐藏记录，但不删除 | 固定版本解读；将“过期不可用”“置信衰减”“用户删除”分开 | A/D：仓库算法与 2025 论文不同；官方 benchmark 不作独立排名 |
 
 ### 直接来源
 
@@ -56,9 +56,11 @@ OTA 场景把这些问题放大：同行人、无障碍需求和预算会变化�
 - OpenClaw，[Dreaming](https://docs.openclaw.ai/concepts/dreaming)。
 - Zep，[Graphiti overview](https://help.getzep.com/graphiti/getting-started/overview)。
 - LangChain，[LangMem documentation](https://langchain-ai.github.io/langmem/)。
-- Mem0，[Memory expiration](https://docs.mem0.ai/platform/features/memory-expiration)。
+- Mem0，[当前公开仓库](https://github.com/mem0ai/mem0)；[Memory expiration](https://docs.mem0.ai/platform/features/memory-expiration)。
 
-以上页面访问日期均为 2026-08-01。引用是短摘要，没有复制厂商长段原文。
+以上页面已于 2026-08-02 重新访问。引用是短摘要，没有复制厂商长段原文。
+
+两个对本 Demo 很关键、但容易在二手材料中被省略的边界也已核实：Anthropic Dreams 的输入 store 不会被修改，但 `failed` / `canceled` job 的独立输出 store 可能保留部分内容，因此产品层仍应默认丢弃非 completed 输出；OpenAI 的 Dreaming 页面描述的是 ChatGPT 消费产品的后台记忆综合与可审阅摘要，不是公开的 OTA 交易协议。
 
 ## 4. OTA Agent 产品信号
 
@@ -96,7 +98,7 @@ OTA 场景把这些问题放大：同行人、无障碍需求和预算会变化�
 - Wu 等，[LongMemEval](https://arxiv.org/abs/2410.10813)。
 - Snodgrass 与 Ahn，[A Taxonomy of Time in Databases](https://doi.org/10.1145/318898.318921)。
 
-论文链接访问日期为 2026-08-01。预印本与同行评议状态应分别理解；本文只做架构/评测类比。
+论文链接访问日期为 2026-08-02。预印本与同行评议状态应分别理解；本文只做架构/评测类比。
 
 ## 6. 对本 Demo 的明确映射
 

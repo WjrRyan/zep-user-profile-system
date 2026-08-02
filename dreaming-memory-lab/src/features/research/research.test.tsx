@@ -78,7 +78,7 @@ describe("offline Research page", () => {
     const links = within(sources).getAllByRole("link");
     expect(links.length).toBeGreaterThan(20);
     expect(links[0]).toHaveAttribute("target", "_blank");
-    expect(within(sources).getAllByText(/访问于 2026-08-01/u).length).toBe(
+    expect(within(sources).getAllByText(/访问于 2026-08-02/u).length).toBe(
       links.length,
     );
   });
