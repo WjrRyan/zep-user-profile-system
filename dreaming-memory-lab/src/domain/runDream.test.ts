@@ -5,14 +5,24 @@ import type {
   ClaimCandidate,
   DreamingAdapter,
   ExtractRequest,
+  NarrativeRequest,
 } from "../adapters/DreamingAdapter";
 import {
   adapterFailure,
   adapterSuccess,
 } from "../adapters/DreamingAdapter";
 import { tokyoFixture } from "../data/tokyoFixture";
-import { runDream, type RunDreamOptions } from "./runDream";
-import type { DomainId, DreamFixture } from "./types";
+import {
+  computeProposalIdempotencyKey,
+  computeProposalValidationSignature,
+  proposalIdempotencyPayload,
+  proposalValidationPayload,
+  runDream,
+  type ProposalValidationContext,
+  type RunDreamOptions,
+} from "./runDream";
+import type { DomainId, DreamFixture, Proposal } from "./types";
+import { domainIds } from "./types";
 
 function deferred<T>() {
   let resolve!: (value: T | PromiseLike<T>) => void;
@@ -185,6 +195,248 @@ describe("runDream", () => {
     expect(result.narration).toContain("行程变化：");
     expect(result.narration).toContain("候选记忆变化：");
     expect(result.narration).not.toMatch(/<[^>]+>/u);
+  });
+
+  it("exports non-circular proposal integrity payloads that Task 7 can recompute", async () => {
+    expect(typeof proposalValidationPayload).toBe(
+      "function",
+    );
+    expect(typeof proposalIdempotencyPayload).toBe(
+      "function",
+    );
+    expect(typeof computeProposalValidationSignature).toBe(
+      "function",
+    );
+    expect(typeof computeProposalIdempotencyKey).toBe(
+      "function",
+    );
+    const result = await runDream(tokyoFixture, new DeterministicAdapter());
+    const proposal = result.proposals[0];
+    if (proposal === undefined) throw new TypeError("proposal is missing");
+    const scenario = result.scenarios.find(
+      (item) => item.id === proposal.scenarioId,
+    );
+    if (scenario === undefined) throw new TypeError("scenario is missing");
+    const context: ProposalValidationContext = {
+      engineVersion: result.run.engineVersion,
+      ruleVersion: result.run.ruleVersion,
+      schemaVersion: result.run.schemaVersion,
+      planContentSignature: result.planContentSignature,
+      scenarioMetrics: scenario.metrics,
+      scenarioHardViolations: scenario.hardViolations,
+    };
+
+    const validationPayload = proposalValidationPayload(
+      proposal,
+      context,
+    );
+    const idempotencyPayload = proposalIdempotencyPayload(
+      proposal,
+      proposal.validationSignature,
+    );
+
+    expect(Object.isFrozen(validationPayload)).toBe(true);
+    expect(Object.isFrozen(idempotencyPayload)).toBe(true);
+    expect(validationPayload).toMatchObject({
+      kind: "plan_proposal_validation",
+      proposal: {
+        id: proposal.id,
+        scenarioId: proposal.scenarioId,
+        dreamRunId: proposal.dreamRunId,
+        basePlanVersionId: proposal.basePlanVersionId,
+        inputSnapshotSignature: proposal.inputSnapshotSignature,
+        requiredPremiseIds: proposal.requiredPremiseIds,
+        earliestPremiseExpiry: proposal.earliestPremiseExpiry,
+        planDiff: proposal.planDiff,
+        rationale: proposal.rationale,
+        evidenceRefs: proposal.evidenceRefs,
+        cognitiveConfidenceBand: proposal.cognitiveConfidenceBand,
+        sourceQualityBand: proposal.sourceQualityBand,
+        timeStatus: proposal.timeStatus,
+        risk: proposal.risk,
+        reviewStatus: proposal.reviewStatus,
+        expiresAt: proposal.expiresAt,
+      },
+    });
+    expect(JSON.stringify(validationPayload)).not.toContain(
+      proposal.validationSignature,
+    );
+    expect(JSON.stringify(validationPayload)).not.toContain(
+      proposal.idempotencyKey,
+    );
+    expect(JSON.stringify(idempotencyPayload)).toContain(
+      proposal.validationSignature,
+    );
+    expect(JSON.stringify(idempotencyPayload)).not.toContain(
+      proposal.idempotencyKey,
+    );
+    await expect(
+      computeProposalValidationSignature(
+        proposal,
+        context,
+      ),
+    ).resolves.toBe(proposal.validationSignature);
+    await expect(
+      computeProposalIdempotencyKey(
+        proposal,
+        proposal.validationSignature,
+      ),
+    ).resolves.toBe(proposal.idempotencyKey);
+  });
+
+  it("changes both proposal integrity hashes when any reviewable provenance changes", async () => {
+    expect(typeof computeProposalValidationSignature).toBe(
+      "function",
+    );
+    expect(typeof computeProposalIdempotencyKey).toBe(
+      "function",
+    );
+    const result = await runDream(tokyoFixture, new DeterministicAdapter());
+    const proposal = result.proposals[0];
+    if (proposal === undefined) throw new TypeError("proposal is missing");
+    const scenario = result.scenarios.find(
+      (item) => item.id === proposal.scenarioId,
+    );
+    if (scenario === undefined) throw new TypeError("scenario is missing");
+    const context: ProposalValidationContext = {
+      engineVersion: result.run.engineVersion,
+      ruleVersion: result.run.ruleVersion,
+      schemaVersion: result.run.schemaVersion,
+      planContentSignature: result.planContentSignature,
+      scenarioMetrics: scenario.metrics,
+      scenarioHardViolations: scenario.hardViolations,
+    };
+    const mutations: Array<[
+      string,
+      (value: Proposal) => Proposal,
+    ]> = [
+      [
+        "id",
+        (value) => ({
+          ...value,
+          id: domainIds.proposal("proposal_tampered"),
+        }),
+      ],
+      [
+        "scenarioId",
+        (value) => ({
+          ...value,
+          scenarioId: domainIds.scenario("scenario_tampered"),
+        }),
+      ],
+      [
+        "dreamRunId",
+        (value) => ({
+          ...value,
+          dreamRunId: domainIds.dreamRun("run_tampered"),
+        }),
+      ],
+      [
+        "basePlanVersionId",
+        (value) => ({
+          ...value,
+          basePlanVersionId: domainIds.planVersion("plan_version_tampered"),
+        }),
+      ],
+      [
+        "inputSnapshotSignature",
+        (value) => ({ ...value, inputSnapshotSignature: "0".repeat(64) }),
+      ],
+      [
+        "requiredPremiseIds",
+        (value) => ({ ...value, requiredPremiseIds: [] }),
+      ],
+      [
+        "earliestPremiseExpiry",
+        (value) => ({
+          ...value,
+          earliestPremiseExpiry: "2026-09-03T20:00:00+08:00",
+        }),
+      ],
+      [
+        "planDiff",
+        (value) => ({
+          ...value,
+          planDiff: [
+            {
+              id: "patch_tampered",
+              op: "replace",
+              path: "/label",
+              value: "tampered",
+            },
+          ],
+        }),
+      ],
+      ["rationale", (value) => ({ ...value, rationale: ["tampered"] })],
+      ["evidenceRefs", (value) => ({ ...value, evidenceRefs: [] })],
+      [
+        "cognitiveConfidenceBand",
+        (value) => ({ ...value, cognitiveConfidenceBand: "low" }),
+      ],
+      [
+        "sourceQualityBand",
+        (value) => ({ ...value, sourceQualityBand: "low" }),
+      ],
+      ["timeStatus", (value) => ({ ...value, timeStatus: "stale" })],
+      ["risk", (value) => ({ ...value, risk: "medium" })],
+      [
+        "reviewStatus",
+        (value) => ({ ...value, reviewStatus: "deferred" }),
+      ],
+      [
+        "expiresAt",
+        (value) => ({
+          ...value,
+          expiresAt: "2026-09-03T20:00:00+08:00",
+        }),
+      ],
+    ];
+
+    for (const [field, mutate] of mutations) {
+      const tampered = mutate(proposal);
+      const validationSignature =
+        await computeProposalValidationSignature(
+          tampered,
+          context,
+        );
+      const idempotencyKey =
+        await computeProposalIdempotencyKey(
+          tampered,
+          validationSignature,
+        );
+      expect(validationSignature, field).not.toBe(
+        proposal.validationSignature,
+      );
+      expect(idempotencyKey, field).not.toBe(proposal.idempotencyKey);
+    }
+
+    const contextMutations: Array<[
+      string,
+      ProposalValidationContext,
+    ]> = [
+      ["engineVersion", { ...context, engineVersion: "tampered" }],
+      ["ruleVersion", { ...context, ruleVersion: "tampered" }],
+      ["schemaVersion", { ...context, schemaVersion: "tampered" }],
+      [
+        "planContentSignature",
+        { ...context, planContentSignature: "0".repeat(64) },
+      ],
+      ["scenarioMetrics", { ...context, scenarioMetrics: { tampered: 1 } }],
+      [
+        "scenarioHardViolations",
+        { ...context, scenarioHardViolations: ["tampered"] },
+      ],
+    ];
+    for (const [field, tamperedContext] of contextMutations) {
+      const validationSignature =
+        await computeProposalValidationSignature(
+          proposal,
+          tamperedContext,
+        );
+      expect(validationSignature, field).not.toBe(
+        proposal.validationSignature,
+      );
+    }
   });
 
   it("returns a structured schema failure and no derived proposals for an ungrounded candidate", async () => {
@@ -382,6 +634,98 @@ describe("runDream", () => {
     expect(frozen.newEventsPending).toBe(true);
   });
 
+  it("ignores unrelated hostile mutations when checking the implicit episode watermark", async () => {
+    const fixture = structuredClone(tokyoFixture) as DreamFixture;
+    const started = deferred<void>();
+    const release = deferred<void>();
+    let getterReads = 0;
+    class DelayedAdapter extends DeterministicAdapter {
+      override async extractClaims(request: ExtractRequest) {
+        started.resolve();
+        await release.promise;
+        return super.extractClaims(request);
+      }
+    }
+    const pristine = await runDream(
+      structuredClone(tokyoFixture),
+      new DeterministicAdapter(),
+    );
+    const pending = runDream(fixture, new DelayedAdapter());
+
+    await started.promise;
+    Object.defineProperty(fixture.plan, "label", {
+      enumerable: true,
+      configurable: true,
+      get() {
+        getterReads += 1;
+        return "must not be read after Freeze";
+      },
+    });
+    const cycle: Record<string, unknown> = {};
+    cycle.self = cycle;
+    fixture.episodes[0].payload = cycle as never;
+    (fixture as unknown as Record<string, unknown>).irrelevantFunction = () =>
+      "ignored";
+    release.resolve();
+    const result = await pending;
+
+    expect(getterReads).toBe(0);
+    expect(result.run.status).toBe("completed");
+    expect(result.newEventsPending).toBe(false);
+    expect(result.inputSnapshotSignature).toBe(
+      pristine.inputSnapshotSignature,
+    );
+    expect(result.dreamOutputSignature).toBe(pristine.dreamOutputSignature);
+  });
+
+  it("only marks pending when implicit episode watermark metadata changes", async () => {
+    const fixture = structuredClone(tokyoFixture) as DreamFixture;
+    const started = deferred<void>();
+    const release = deferred<void>();
+    class DelayedAdapter extends DeterministicAdapter {
+      override async extractClaims(request: ExtractRequest) {
+        started.resolve();
+        await release.promise;
+        return super.extractClaims(request);
+      }
+    }
+    const pristine = await runDream(
+      structuredClone(tokyoFixture),
+      new DeterministicAdapter(),
+    );
+    const pending = runDream(fixture, new DelayedAdapter());
+
+    await started.promise;
+    const latestEpisode = fixture.episodes
+      .slice()
+      .sort((left, right) =>
+        left.ingestedAt < right.ingestedAt
+          ? -1
+          : left.ingestedAt > right.ingestedAt
+            ? 1
+            : left.id < right.id
+              ? -1
+              : left.id > right.id
+                ? 1
+                : 0,
+      )
+      .at(-1);
+    if (latestEpisode === undefined) throw new TypeError("fixture has no episode");
+    latestEpisode.contentHash = "f".repeat(64);
+    (fixture as unknown as Record<string, unknown>).irrelevantFunction = () =>
+      "ignored";
+    release.resolve();
+    const result = await pending;
+
+    expect(result.run.status).toBe("completed");
+    expect(result.newEventsPending).toBe(true);
+    expect(result.run.newEventsPending).toBe(true);
+    expect(result.inputSnapshotSignature).toBe(
+      pristine.inputSnapshotSignature,
+    );
+    expect(result.dreamOutputSignature).toBe(pristine.dreamOutputSignature);
+  });
+
   it("rejects accessors during Freeze without invoking them", async () => {
     const fixture = structuredClone(tokyoFixture) as DreamFixture;
     let getterReads = 0;
@@ -490,6 +834,50 @@ describe("runDream", () => {
     expect(result.memoryProposals).toEqual([]);
     expect(result.wakeReport).toBeNull();
     expect(result.narration).toBe("");
+  });
+
+  it("fail-closes when a narrator tries to mutate its report and token whitelist", async () => {
+    class MutatingNarrator extends DeterministicAdapter {
+      tokenMutationBlocked = false;
+      reportMutationBlocked = false;
+
+      override narrate(request: NarrativeRequest) {
+        try {
+          request.allowedTokens.push("伪造事实：酒店已经预订");
+        } catch (error) {
+          this.tokenMutationBlocked = error instanceof TypeError;
+        }
+        try {
+          request.model.summaryLines[0] = "伪造事实：酒店已经预订";
+        } catch (error) {
+          this.reportMutationBlocked = error instanceof TypeError;
+        }
+        return adapterSuccess("伪造事实：酒店已经预订", this.describe());
+      }
+    }
+    const adapter = new MutatingNarrator();
+
+    const result = await runDream(tokyoFixture, adapter);
+
+    expect(adapter.tokenMutationBlocked).toBe(true);
+    expect(adapter.reportMutationBlocked).toBe(true);
+    expect(result.run.status).toBe("failed");
+    expect(result.error).toMatchObject({
+      stage: "wake",
+      code: "narrative_token_forbidden",
+      source: "schema",
+    });
+    expect(result.stages.find((stage) => stage.stage === "wake")?.status).toBe(
+      "failed",
+    );
+    expect(result.stages.find((stage) => stage.stage === "review_ready")?.status).toBe(
+      "pending",
+    );
+    expect(result.proposals).toEqual([]);
+    expect(result.memoryProposals).toEqual([]);
+    expect(result.wakeReport).toBeNull();
+    expect(result.narration).toBe("");
+    expect(result.dreamOutputSignature).toBeUndefined();
   });
 
   it("does not depend on wall clock, randomness, localeCompare, or network", async () => {

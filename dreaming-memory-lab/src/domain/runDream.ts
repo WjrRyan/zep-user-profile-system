@@ -139,6 +139,41 @@ export interface DreamRunResult {
   error?: DreamRunError;
 }
 
+export type ProposalIntegrityFields = Omit<
+  Proposal,
+  "validationSignature" | "idempotencyKey"
+>;
+
+export interface ProposalValidationContext {
+  engineVersion: string;
+  ruleVersion: string;
+  schemaVersion: string;
+  planContentSignature: string;
+  scenarioMetrics: Readonly<Record<string, number>>;
+  scenarioHardViolations: readonly string[];
+}
+
+export interface ProposalValidationPayload {
+  kind: "plan_proposal_validation";
+  payloadVersion: "1";
+  context: {
+    engineVersion: string;
+    ruleVersion: string;
+    schemaVersion: string;
+    planContentSignature: string;
+    scenarioMetrics: Readonly<Record<string, number>>;
+    scenarioHardViolations: readonly string[];
+  };
+  proposal: ProposalIntegrityFields;
+}
+
+export interface ProposalIdempotencyPayload {
+  kind: "plan_proposal_idempotency";
+  payloadVersion: "1";
+  proposal: ProposalIntegrityFields;
+  validationSignature: string;
+}
+
 class PipelineError extends Error {
   readonly stage: DreamStage;
   readonly code: string;
@@ -317,6 +352,96 @@ function snapshotPlainData<T>(
   }
 }
 
+export function proposalIntegrityFields(
+  proposal: ProposalIntegrityFields | Proposal,
+): ProposalIntegrityFields {
+  const safe = snapshotPlainData(proposal, "proposalIntegrityInput");
+  return snapshotPlainData(
+    {
+      id: safe.id,
+      scenarioId: safe.scenarioId,
+      dreamRunId: safe.dreamRunId,
+      basePlanVersionId: safe.basePlanVersionId,
+      inputSnapshotSignature: safe.inputSnapshotSignature,
+      requiredPremiseIds: safe.requiredPremiseIds,
+      earliestPremiseExpiry: safe.earliestPremiseExpiry,
+      planDiff: safe.planDiff,
+      rationale: safe.rationale,
+      evidenceRefs: safe.evidenceRefs,
+      cognitiveConfidenceBand: safe.cognitiveConfidenceBand,
+      sourceQualityBand: safe.sourceQualityBand,
+      timeStatus: safe.timeStatus,
+      risk: safe.risk,
+      reviewStatus: safe.reviewStatus,
+      expiresAt: safe.expiresAt,
+    },
+    "proposalIntegrityFields",
+  );
+}
+
+export function proposalValidationPayload(
+  proposal: ProposalIntegrityFields | Proposal,
+  context: ProposalValidationContext,
+): ProposalValidationPayload {
+  const safeContext = snapshotPlainData(
+    context,
+    "proposalValidationContext",
+  );
+  return snapshotPlainData(
+    {
+      kind: "plan_proposal_validation" as const,
+      payloadVersion: "1" as const,
+      context: {
+        engineVersion: safeContext.engineVersion,
+        ruleVersion: safeContext.ruleVersion,
+        schemaVersion: safeContext.schemaVersion,
+        planContentSignature: safeContext.planContentSignature,
+        scenarioMetrics: safeContext.scenarioMetrics,
+        scenarioHardViolations: safeContext.scenarioHardViolations,
+      },
+      proposal: proposalIntegrityFields(proposal),
+    },
+    "proposalValidationPayload",
+  );
+}
+
+export function proposalIdempotencyPayload(
+  proposal: ProposalIntegrityFields | Proposal,
+  validationSignature: string,
+): ProposalIdempotencyPayload {
+  if (
+    typeof validationSignature !== "string" ||
+    validationSignature.length === 0
+  ) {
+    throw new TypeError("Proposal validation signature is invalid.");
+  }
+  return snapshotPlainData(
+    {
+      kind: "plan_proposal_idempotency" as const,
+      payloadVersion: "1" as const,
+      proposal: proposalIntegrityFields(proposal),
+      validationSignature,
+    },
+    "proposalIdempotencyPayload",
+  );
+}
+
+export async function computeProposalValidationSignature(
+  proposal: ProposalIntegrityFields | Proposal,
+  context: ProposalValidationContext,
+): Promise<string> {
+  return sha256(proposalValidationPayload(proposal, context));
+}
+
+export async function computeProposalIdempotencyKey(
+  proposal: ProposalIntegrityFields | Proposal,
+  validationSignature: string,
+): Promise<string> {
+  return sha256(
+    proposalIdempotencyPayload(proposal, validationSignature),
+  );
+}
+
 function makeStages(): StageResult[] {
   return stageOrder.map((stage, index) => ({
     id: `stage_${String(index + 1).padStart(2, "0")}_${stage}`,
@@ -463,15 +588,129 @@ function replayEpisodes(fixture: DreamFixture): DreamFixture["episodes"] {
   });
 }
 
-function deriveFixtureWatermark(fixture: DreamFixture): string {
-  const episodes = fixture.episodes.slice().sort((left, right) => {
+interface EpisodeWatermarkEntry {
+  id: DreamFixture["episodes"][number]["id"];
+  ingestedAt: string;
+  contentHash: string;
+}
+
+interface EpisodeWatermarkSnapshot {
+  fixtureId: DreamFixture["id"];
+  episodes: readonly EpisodeWatermarkEntry[];
+}
+
+function readWatermarkDataProperty(
+  object: object,
+  key: string,
+  path: string,
+): unknown {
+  let descriptor: PropertyDescriptor | undefined;
+  try {
+    descriptor = Object.getOwnPropertyDescriptor(object, key);
+  } catch {
+    throw snapshotFailure(path, "property descriptor is unavailable");
+  }
+  if (descriptor === undefined || !("value" in descriptor)) {
+    throw snapshotFailure(path, "an own data property is required");
+  }
+  return descriptor.value;
+}
+
+function readWatermarkString(
+  object: object,
+  key: string,
+  path: string,
+): string {
+  const value = readWatermarkDataProperty(object, key, path);
+  if (typeof value !== "string" || value.length === 0) {
+    throw snapshotFailure(path, "a non-empty string is required");
+  }
+  return value;
+}
+
+function snapshotEpisodeWatermark(
+  fixture: DreamFixture,
+  path: string,
+): EpisodeWatermarkSnapshot {
+  if (fixture === null || typeof fixture !== "object" || Array.isArray(fixture)) {
+    throw snapshotFailure(path, "fixture metadata must be an object");
+  }
+  const fixtureId = readWatermarkString(
+    fixture,
+    "id",
+    `${path}.id`,
+  ) as DreamFixture["id"];
+  const episodeValue = readWatermarkDataProperty(
+    fixture,
+    "episodes",
+    `${path}.episodes`,
+  );
+  if (!Array.isArray(episodeValue)) {
+    throw snapshotFailure(`${path}.episodes`, "episodes must be an array");
+  }
+  const lengthValue = readWatermarkDataProperty(
+    episodeValue,
+    "length",
+    `${path}.episodes.length`,
+  );
+  if (
+    typeof lengthValue !== "number" ||
+    !Number.isSafeInteger(lengthValue) ||
+    lengthValue < 0
+  ) {
+    throw snapshotFailure(`${path}.episodes.length`, "length is invalid");
+  }
+
+  const episodes: EpisodeWatermarkEntry[] = [];
+  for (let index = 0; index < lengthValue; index += 1) {
+    const episodePath = `${path}.episodes[${index}]`;
+    const episode = readWatermarkDataProperty(
+      episodeValue,
+      String(index),
+      episodePath,
+    );
+    if (episode === null || typeof episode !== "object" || Array.isArray(episode)) {
+      throw snapshotFailure(episodePath, "episode metadata must be an object");
+    }
+    episodes.push(
+      Object.freeze({
+        id: readWatermarkString(
+          episode,
+          "id",
+          `${episodePath}.id`,
+        ) as EpisodeWatermarkEntry["id"],
+        ingestedAt: readWatermarkString(
+          episode,
+          "ingestedAt",
+          `${episodePath}.ingestedAt`,
+        ),
+        contentHash: readWatermarkString(
+          episode,
+          "contentHash",
+          `${episodePath}.contentHash`,
+        ),
+      }),
+    );
+  }
+  return Object.freeze({
+    fixtureId,
+    episodes: Object.freeze(episodes),
+  });
+}
+
+function deriveFixtureWatermark(
+  fixture: DreamFixture,
+  path = "fixtureWatermark",
+): string {
+  const snapshot = snapshotEpisodeWatermark(fixture, path);
+  const episodes = snapshot.episodes.slice().sort((left, right) => {
     const timeOrder = codePointCompare(left.ingestedAt, right.ingestedAt);
     return timeOrder || codePointCompare(left.id, right.id);
   });
   const latest = episodes[episodes.length - 1];
   return latest === undefined
-    ? `${fixture.id}:0`
-    : `${fixture.id}:${episodes.length}:${latest.ingestedAt}:${latest.contentHash}`;
+    ? `${snapshot.fixtureId}:0`
+    : `${snapshot.fixtureId}:${episodes.length}:${latest.ingestedAt}:${latest.contentHash}`;
 }
 
 function assertWatermark(value: unknown, stage: DreamStage): string {
@@ -1024,30 +1263,8 @@ async function buildProposals(
       hypotheses,
       fixture,
     );
-    const validationSignature = await sha256({
-      engineVersion: ENGINE_VERSION,
-      ruleVersion: RULE_VERSION,
-      scenarioId: scenario.id,
-      basePlanVersionId: fixture.plan.id,
-      inputSnapshotSignature,
-      planContentSignature,
-      requiredPremiseIds,
-      expiresAt: expiry,
-      planDiff: scenario.patch,
-      metrics: scenario.metrics,
-      hardViolations: scenario.hardViolations,
-      timeStatus: "current",
-    });
-    throwIfAborted(signal, "wake");
-    const idempotencyKey = await sha256({
-      kind: "plan_proposal",
-      runId,
-      scenarioId: scenario.id,
-      validationSignature,
-    });
-    throwIfAborted(signal, "wake");
     const suffix = scenario.id.replace(/^scenario_/u, "");
-    proposals.push({
+    const proposalCore = proposalIntegrityFields({
       id: domainIds.proposal(`proposal_${suffix}`),
       scenarioId: scenario.id,
       dreamRunId: runId,
@@ -1055,7 +1272,6 @@ async function buildProposals(
       inputSnapshotSignature,
       requiredPremiseIds,
       earliestPremiseExpiry: expiry,
-      validationSignature,
       planDiff: scenario.patch.map((item) => ({ ...item })),
       rationale: proposalRationale(scenario),
       evidenceRefs,
@@ -1065,6 +1281,25 @@ async function buildProposals(
       risk: "low",
       reviewStatus: "ready",
       expiresAt: expiry,
+    });
+    const validationSignature =
+      await computeProposalValidationSignature(proposalCore, {
+        engineVersion: ENGINE_VERSION,
+        ruleVersion: RULE_VERSION,
+        schemaVersion: SCHEMA_VERSION,
+        planContentSignature,
+        scenarioMetrics: scenario.metrics,
+        scenarioHardViolations: scenario.hardViolations,
+      });
+    throwIfAborted(signal, "wake");
+    const idempotencyKey = await computeProposalIdempotencyKey(
+      proposalCore,
+      validationSignature,
+    );
+    throwIfAborted(signal, "wake");
+    proposals.push({
+      ...proposalCore,
+      validationSignature,
       idempotencyKey,
     });
   }
@@ -1656,25 +1891,43 @@ export async function runDream(
       scenarios,
       proposals,
     );
-    const report = makeWakeReport(
-      frozenFixture,
-      runId,
-      counts,
-      conflicts,
-      proposals,
-      memoryProposals,
-      scenarios.flatMap((item) => item.warnings),
+    const report = snapshotPlainData(
+      makeWakeReport(
+        frozenFixture,
+        runId,
+        counts,
+        conflicts,
+        proposals,
+        memoryProposals,
+        scenarios.flatMap((item) => item.warnings),
+      ),
+      "wakeReport",
     );
     wakeReport = report;
-    const allowedTokens = [
-      report.title,
-      ...report.summaryLines,
-      ...report.questions,
-      ...report.warnings,
-    ];
+    const narrativeRequest = snapshotPlainData(
+      {
+        model: report,
+        allowedTokens: [
+          report.title,
+          ...report.summaryLines,
+          ...report.questions,
+          ...report.warnings,
+        ],
+      },
+      "narrativeRequest",
+    );
+    const validationAllowedTokens = snapshotPlainData(
+      [
+        report.title,
+        ...report.summaryLines,
+        ...report.questions,
+        ...report.warnings,
+      ],
+      "narrativeValidationAllowedTokens",
+    );
     const rawNarration = snapshotPlainData(
       await invokeAdapter(currentStage, signal, () =>
-        adapter.narrate({ model: report, allowedTokens }),
+        adapter.narrate(narrativeRequest),
       ),
       "narrationResult",
     );
@@ -1695,7 +1948,7 @@ export async function runDream(
     }
     await assertAdapterHash(narrated, currentStage);
     throwIfAborted(signal, currentStage);
-    validateNarrativeOutput(narrated.data, allowedTokens);
+    validateNarrativeOutput(narrated.data, validationAllowedTokens);
     narration = narrated.data;
     const wakeOutputs: DomainId[] = [
       ...proposals.map((item) => item.id),
@@ -1718,7 +1971,7 @@ export async function runDream(
     throwIfAborted(signal, currentStage);
     const latestWatermark =
       watermarkReader === undefined
-        ? deriveFixtureWatermark(snapshotPlainData(fixture, "latestFixture"))
+        ? deriveFixtureWatermark(fixture, "latestFixtureWatermark")
         : assertWatermark(await watermarkReader(), currentStage);
     throwIfAborted(signal, currentStage);
     newEventsPending = latestWatermark !== inputWatermark;
