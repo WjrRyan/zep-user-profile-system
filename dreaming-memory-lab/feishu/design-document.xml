@@ -1,0 +1,512 @@
+<title>Dreaming Memory Lab｜OTA 旅行 Agent 产品与技术设计</title>
+
+<callout emoji="🌙" background-color="light-blue" border-color="blue">
+
+## 离线记忆整理与受控行程模拟
+
+Dreaming 不是“更长的摘要”，而是一套把历史事件转成**可追溯证据、可验证约束、可比较方案和可撤销决策**的后台流程。
+
+**核心原则：LLM 可以帮助 Agent 做梦，但证据、时间、约束和人的决定负责让它安全地醒来。**
+
+</callout>
+
+> 文档版本：v1.0｜设计基线：2026-08-01｜面向 AI 产品经理、AI 应用研发、算法/平台研发、体验与安全团队｜默认模式：Local Deterministic｜演示数据：Synthetic
+
+---
+
+# 1. 执行结论
+
+Dreaming Memory Lab 是一套 OTA 旅行 Agent Demo：清醒阶段只记录带来源的 Episode；进入 Dreaming 后冻结快照，回放并整理事实、冲突与时效，在**零外部写权限**的沙盒中模拟多个行程分支；醒来后把证据、差异、风险和版本提交给人审核。接受方案只生成 **Plan V4 Draft**，不预订、不支付、不改签、不发送消息。
+
+<grid cols="3">
+<column>
+
+<callout emoji="🔎" background-color="light-red" border-color="red">
+
+### 发现
+
+9 Episodes → 12 Claims → **3 个旧计划冲突**
+
+</callout>
+
+</column>
+<column>
+
+<callout emoji="🧭" background-color="light-purple" border-color="purple">
+
+### 推演
+
+3 Hypotheses → **2 个零硬约束违反方案**
+
+</callout>
+
+</column>
+<column>
+
+<callout emoji="🛡️" background-color="light-green" border-color="green">
+
+### 醒来
+
+人工审核、CAS 提交、独立记忆确认、**0 次外部操作**
+
+</callout>
+
+</column>
+</grid>
+
+这套 Demo 要证明的不是“Agent 有梦”，而是四个可落地能力：
+
+1. **连续性**：跨数周的计划不用每次从零开始；
+2. **冲突感知**：新同行者和身体约束会主动触发旧计划检查；
+3. **受控想象**：Scenario 可以大胆模拟，但永远标记 Hypothetical，不能进入事实命名空间；
+4. **可逆决策**：Proposal 经过证据、时效、硬约束和 CAS 闸门后，才由人提交；Undo 恢复计划内容但保留审计历史。
+
+<callout emoji="🚫" background-color="light-yellow" border-color="yellow">
+
+**明确边界**：本项目不模拟人类意识，不把模型想象写成真实经历，不连接真实 OTA 库存，不执行预订、付款、改签、取消、签证或外部通知。
+
+</callout>
+
+---
+
+# 2. 行业调研：Dreaming 不是一个统一协议
+
+业界“Dreaming”共同指向后台记忆综合、反思、矛盾处理、时间更新和记忆晋升，但各体系解决的问题并不相同。本项目不照搬命名，而是把可验证机制组合成 OTA 的安全闭环。
+
+| 体系 | 公开机制的核心启发 | 本项目的采用方式 |
+|---|---|---|
+| OpenAI ChatGPT Memory Dreaming | 后台综合历史、保持记忆新鲜度与连续性，并允许用户查看和纠正 | 醒来报告、时间推进、可审阅/可撤销 |
+| Anthropic Managed Agents Dreams | 输入记忆不原地修改；输出进入独立 store，可 review / apply / discard | Draft store、Proposal / Review / Commit、Rollback |
+| Letta sleep-time compute | 在线主 Agent 与离线反思计算分离 | Awake Capture 与 Dream Sandbox 双路径 |
+| Honcho Dreaming | deduction 处理结论与矛盾，induction 从多证据形成模式 | Claim 与 Observation 分层；模式需支持证据和反例 |
+| OpenClaw Dreaming | 分阶段处理，深层阶段才允许记忆晋升 | 11 阶段管线、promotion gate、Dream Diary / Wake Report |
+| Zep / Graphiti | 时间知识图、episode provenance、旧事实失效但不抹除历史 | valid time + recorded time、SourceRef、supersedes、依赖失效 |
+| LangMem / LangGraph | 后台 reflection；语义、情景、程序记忆可分层更新 | 记忆命名空间、可替换 Adapter、显式状态机 |
+| Mem0 | temporal enrichment、实体增强与检索软衰减 | TTL 与软降权分离；P0 不先建设完整知识图 |
+| Booking.com AI Memories / Expedia Romie | 旅行记忆的价值在跨会话连续性，但交易信任仍需品牌和人工确认 | 记忆服务于计划，不跨越预订确认边界 |
+
+## 2.1 研究归纳
+
+- **共同点**：异步/后台处理、历史重放、记忆综合、矛盾消解、用户可见结果。
+- **主要分歧**：输出是否覆盖原记忆、是否保留来源和时效、是否需要人工晋升、是否把“反思”用于行动。
+- **OTA 特殊性**：价格、容量、营业、库存和路线都是易变客观事实；长期偏好与单次约束必须分仓；最终交易具有高成本和不可逆性。
+- **本项目立场**：语言模型负责候选抽取、候选假设和叙事；确定性内核负责事实、时间、硬约束、排序、签名与提交。
+
+## 2.2 科学与产品边界
+
+睡眠巩固、重放和优先记忆访问只作为**计算机制类比**，不构成 Agent 具有意识、主观梦境或人类记忆等价性的主张。产品文案固定为“离线综合与受控模拟”。
+
+---
+
+# 3. OTA 用户问题与产品机会
+
+## 3.1 核心任务
+
+<grid cols="2">
+<column>
+
+### 旅行者
+
+- 当同行人、预算和计划持续变化时，希望系统主动发现遗漏，而不是要求我重复全部背景；
+- 在采纳方案前，希望看到改了什么、依据是否仍有效、为什么适合这次旅行；
+- 希望长期偏好与“本次例外”可以同时成立，并可随时撤销。
+
+</column>
+<column>
+
+### AI 产品与研发团队
+
+- 三分钟内讲清 Dreaming 与摘要、RAG、普通规划器的差异；
+- 从 Proposal 一路追到 Scenario、Claim、EvidenceAnchor 和 SourceRef；
+- 用固定快照、时钟、seed、规则和 schema 稳定重放；
+- 明确 LLM 能做什么，以及确定性内核必须守住什么。
+
+</column>
+</grid>
+
+## 3.2 产品定义
+
+> **摘要**回答“发生了什么”；**RAG**回答“哪些历史可能相关”；**普通规划器**回答“下一步怎么安排”；**Dreaming**把新事件与旧计划对齐，处理冲突和时效，在只读沙盒中模拟方案，并把可审阅、可提交、可撤销的结果交给人。
+
+## 3.3 北极星与护栏
+
+生产化北极星建议：**30 天内，回访 Dreaming 用户借助记忆形成“已确认且满足硬约束的可预订 shortlist”的比例。**
+
+护栏指标：建议证据覆盖率、过期前提拦截率、硬约束误放率、撤销成功率、用户纠正率、外部写入越权数、敏感信息越界数。
+
+---
+
+# 4. 已批准的关键决策
+
+| 决策 | 选择 | 原因 |
+|---|---|---|
+| 产品路线 | 证据图谱 + 确定性分支模拟器 | 比摘要更有产品区分度，同时可解释、可复现、可撤销 |
+| 用户表达 | 醒来报告 + 方案对比 | 非技术角色先看到价值，工程角色再下钻证据 |
+| P0 世界模型 | 不引入多 Agent 世界模型 | 避免难验证、难校准和“离线桩像预演”的风险 |
+| 默认运行 | Local Deterministic | 断网可运行；同输入产生同输出 |
+| 真实模型 | 显式启用的 localhost sidecar | 密钥不进浏览器；失败关闭；模型无业务执行权 |
+| 写入模型 | Proposal / Review / Commit | Dreaming 不静默修改记忆或行程 |
+| 事实模型 | 事件溯源、追加、supersede | 保留历史、来源、双时态和回滚能力 |
+| 演示数据 | 版本化合成 OTA 快照 | 不把价格、库存和营业时间误认为实时事实 |
+
+---
+
+# 5. PRD
+
+## 5.1 P0 目标
+
+- 用一个 5:00 内可完成的故事证明 Dreaming 不是摘要；
+- 默认断网完成端到端演示；
+- 100% Proposal 可追到来源、时间状态和 Plan Diff；
+- 接受建议只创建草案；Undo 恢复父版本 Plan Content Signature，同时 Audit Signature 继续前进；
+- Product View 与 Engineer View 共享同一状态；
+- 研究、PRD、架构、数据模型、评测、安全和 Demo Script 形成完整交付。
+
+## 5.2 非目标
+
+- 不接实时航司、酒店、地图、天气、签证或景点 API；
+- 不自动下单、付款、改签、取消或外部通知；
+- 不做通用开放域聊天、多用户协同或生产级账号权限；
+- 不用行为推断静默覆盖用户明确表达；
+- 不把模拟结果保存为用户真实经历。
+
+## 5.3 当前 P0 可执行边界
+
+当前 Guided Demo 的业务闭环只承诺：`Start Dream`、跳过阶段回放、选择方案、查看基线风险证据、接受 Plan V4 Draft、独立确认 Candidate Memory、撤销 Plan、撤销 Memory。开始导览、打开/关闭工程轨迹、进入审核等只是页面导航；失败卡片也只是只读安全状态预览，不增加领域动作。
+
+`edit / reject / defer / delete`、公开 Replay / Cancel / Reset、Sidecar 模式切换，以及后继版本的 cascade / branch 处理属于协议或领域扩展；它们不得被写成当前可点击闭环。领域内核、Store command 或类型中存在某项能力，也不等于公开 UI 已经提供并通过 E2E。
+
+## 5.4 功能需求与验收摘要
+
+| ID | 需求 | 验收证据 |
+|---|---|---|
+| FR-01 | P0 自动加载固定东京 fixture 并显示合成数据警告；公开 Reset 为协议扩展 | 领域 reset 后 Plan Content Signature 等于基线；不据此宣称 P0 有 Reset 按钮 |
+| FR-02 | 展示 V3、事件、未处理 Episode、作用域与 Trigger Card；运行中冻结 watermark；P0 方案卡可打开基线风险证据 | `Proposal.evidenceRefs → Baseline Risk Claim → EvidenceAnchor → SourceRef` 可达；新事件只标记 `new_events_pending` |
+| FR-03 | P0 支持启动、观察和跳过阶段轨迹；公开 Cancel / Replay 为协议扩展 | 领域测试验证同一 manifest 的 Dream Output Signature 一致；Replay 不进入 P0 主路径 |
+| FR-04 | 检测容量、步行/楼梯、营业、预算和时效冲突 | 黄金场景 3 个冲突全部发现；过期前提禁用 accept |
+| FR-05 | 只读沙盒模拟、硬约束先淘汰、稳定排序 | 至少 2 个零硬约束违反分支；全部标记 Hypothetical |
+| FR-06 | 醒来报告、方案对比、证据抽屉、候选记忆 | 非技术评审者三分钟内说清 Dreaming 与摘要差异 |
+| FR-07 | P0 支持 accept 与独立 memory confirm；edit / reject / defer 为协议扩展 | 未审核 Proposal 不修改 Plan 或长期记忆；扩展按钮不得制造假成功 |
+| FR-08 | P0 支持 Plan / Memory 两类独立 Undo；版本、签名、确定性 inverse patch 与幂等语义由领域层约束 | 恢复父内容签名，Audit Signature 必须变化；cascade / branch 不进入 P0 主路径 |
+| FR-09 | 离线 Research / Evaluation | 断网仍可浏览本地研究摘要和引用元数据 |
+| FR-10 | P0 固定使用 Local Deterministic；SidecarAdapter 是注入契约，公开模式切换为协议扩展 | sidecar 合同测试验证失败关闭；不宣称 P0 有模式选择器 |
+
+---
+
+# 6. 黄金演示：上海 → 东京 6 日家庭行程
+
+## 6.1 输入与固定时钟
+
+- 当前计划：Plan V3；两位成人 + 一名 6 岁儿童；
+- 新事件：奶奶加入，且膝盖不适；
+- 总预算：≤ ¥20,000；固定时钟：2026-09-01 21:30 Asia/Shanghai；
+- 合成库存：asOf 2026-09-01 20:00，expiresAt 2026-09-02 20:00；
+- 运行模式：Local Deterministic；接受后仍须在真实预订前刷新。
+
+## 6.2 黄金结果
+
+| 指标 | Plan V3 | 极简变更 | 舒适优先 |
+|---|---:|---:|---:|
+| 总价 | ¥18,250 | ¥18,870（+¥620） | ¥19,330（+¥1,080） |
+| Day 2 步行 | 11.8 km | 6.4 km | 4.1 km |
+| 房间容量 | 3 人 | 4 人 | 4 人 |
+| 不可避免楼梯 | 有 | 无 | 无 |
+| 计划时段闭馆 | 1 处 | 0 | 0 |
+| 硬约束违反 | **3** | **0** | **0** |
+
+三个冲突：
+
+1. 原酒店房型最多入住 3 人；
+2. Day 2 步行 11.8 km，且含多段不可避免楼梯；
+3. 合成景点“湾岸数字艺术馆”在计划到访的周二闭馆。
+
+硬约束：入住容量 ≥4、总价 ≤¥20,000、每日步行 ≤7 km、奶奶必经路线无不可避免楼梯、景点在计划时段开放。
+
+## 6.3 输出漏斗
+
+**9 Episodes → 12 Claims → 3 Conflicts → 3 Hypotheses → 2 Feasible Scenarios → 2 Proposals**
+
+同时形成一条 `needs_confirmation` Candidate Memory：家庭或长辈同行时，用户可能更偏好低步行强度与行程留白。它包含大阪旅行反馈和本次膝盖约束作为支持证据；数据模型支持 `counterEvidenceAnchors`，但当前黄金 fixture 的值为 `[]`，尚未发现可闭合到证据锚点的反例。在用户确认前，该候选不参与硬约束、评分或排序。
+
+---
+
+# 7. 五分钟 Guided Demo
+
+| 时间 | 操作 | 屏幕结果 | 必讲结论 |
+|---|---|---|---|
+| 0:00–0:30 | 点击“开始 5 分钟演示” | 3 个风险、2 个安全分支、0 次外部操作 | 摘要复述新信息；Dreaming 会检查旧计划并提交可审核草案 |
+| 0:30–1:05 | 查看 Awake Context | Plan V3、9 Episodes、奶奶加入/膝盖不适、Trigger Card | 清醒阶段只采集，不静默改计划 |
+| 1:05–1:45 | 运行 Dream | 产品 4 阶段；工程抽屉 11 阶段；确定性 durationUnits 与可跳过回放分离 | 固定快照、时钟、规则和 seed 使结果可重放 |
+| 1:45–3:30 | 查看 Wake Report / Compare / Evidence | 3 冲突、2 方案、Candidate Memory、完整证据链 | 模拟是 Hypothetical，方案可信度受最弱前提约束 |
+| 3:30–5:00 | 接受舒适优先、确认记忆、分别 Undo Plan / Memory | V4 Draft 未预订；Plan 和 Memory 可分别撤销 | Undo 恢复 Plan Content，Audit 继续保留完整历史 |
+
+固定收尾：**V4 草案已被安全验证；未发生预订或外部写入。Undo 恢复了 V3 的 Plan Content，Audit 仍完整保留。**
+
+---
+
+# 8. 产品阶段与工程阶段映射
+
+| Product View | Engineer View | 核心产物 | 安全不变量 |
+|---|---|---|---|
+| Recall 回忆 | Freeze → Replay → Extract | 冻结快照、标准化事件、Claim candidates | Snapshot 不受运行中新 Episode 污染；抽取必须带 EvidenceAnchor |
+| Reconcile 校对 | Consolidate → Resolve | Current Claims、supersedes、Conflicts | 客观谓词按来源策略；unresolved 硬冲突阻断方案 |
+| Imagine 推演 | Incubate → Simulate → Critique → Rank | Hypotheses、Scenarios、metrics、stable rank | 只读 sandbox；`sim_` 命名空间；硬约束先淘汰 |
+| Wake 醒来 | Wake → ReviewReady | Wake Report、Proposals、MemoryProposal | 叙事只能使用内核批准 token；草案尚未写入 |
+| Human Review | P0：Accept / Confirm / Undo；协议扩展：Edit / Reject / Defer | PlanVersion、ReviewAction、MemoryAction | CAS + 幂等；Plan 与 Memory 独立提交、独立撤销 |
+
+工程 11 阶段固定顺序：`freeze → replay → extract → consolidate → resolve → incubate → simulate → critique → rank → wake → review_ready`。
+
+---
+
+# 9. 数据模型与证据血缘
+
+## 9.1 关键对象
+
+- **Episode**：不可变事件，记录 eventTime、ingestedAt、scope、payload、SourceRef、contentHash 和 consentScope；
+- **SourceRef**：来源类型、locator、capturedAt、asOf、expiresAt、synthetic、sensitivity、redactionPolicy；
+- **EvidenceAnchor**：精确 jsonPointer/textSpan、quoteHash、normalizedValue、predicate、parserVersion；
+- **Claim**：declared / observed / inferred，带 scope、有效时间、记录时间、evidenceRefs、supersedes 和 allowedUses；
+- **Conflict / Hypothesis / Scenario / Proposal**：从已核验证据到受控模拟再到待审核方案；
+- **PlanVersion / ReviewAction**：版本、正反 patch、幂等键、三签名和 reversalOf；
+- **MemoryProposal**：与行程 Proposal 分离的候选记忆状态机。
+
+主证据链固定为：
+
+> **Proposal → Scenario → Hypothesis / Conflict → Claim → EvidenceAnchor → SourceRef → Episode / InventorySnapshot**
+
+硬事实（人数、预算、价格、容量、营业时间、有效期）只允许确定性 extractor 产出。LLM candidate 即使引用了 source ID，也必须通过 anchor 的原文片段、quoteHash、归一化值和谓词一致性校验。
+
+## 9.2 三维可信度
+
+不用一个“92%”掩盖差异：
+
+1. **认知置信度**：抽取是否可靠、证据是否一致；
+2. **来源质量**：该来源是否适合证明这个谓词；
+3. **时间有效性**：事实当前是否仍可使用。
+
+Proposal 的可信度不得高于必要前提中最弱的一项；模型自报置信度只用于诊断。
+
+---
+
+# 10. 记忆分层与生命周期
+
+| 命名空间 | 内容 | 写入规则 |
+|---|---|---|
+| Episode Ledger | 不可变真实事件 | 追加，不原地改写 |
+| Current Trip State | 当前计划、订单和有效库存快照 | fixture/交易真源优先；客观谓词按策略更新 |
+| Semantic Memory | 用户确认的稳定偏好 | 只由独立 Memory Review 提交；allowedUses 仅 personalization / narration，禁止进入 constraint / planning / scoring / ranking |
+| Candidate Memory | 推断、观察、待确认模式 | 隔离展示；不参与约束、评分或排序 |
+| Dream Sandbox | Hypothesis、ScenarioAssumption、SimulationValue | 全部 Hypothetical，随 Run 过期，永不成为真实经历 |
+| Audit Log | 审核、纠正、撤销、删除和失效传播 | 只追加；法定交易记录与偏好删除分开处理 |
+
+MemoryProposal 生命周期：
+
+`needs_confirmation → confirmed / rejected / deferred / expired → deleted / undone`
+
+- Confirm：生成 family-trip scope 的 confirmed Claim 和独立 MemoryAction；allowedUses 仅 personalization / narration，禁止进入 constraint、planning、scoring 或 ranking；
+- Reject / Defer / Expire：不写入 Semantic Memory；
+- Delete：追加 tombstone，并沿 provenance 使派生 projection / cache 失效；
+- Undo：撤销记忆确认但保留原决定和 reversal 审计；
+- Plan 接受与 Memory 确认使用两个独立审核记录，互不隐式捆绑。
+
+---
+
+# 11. 安全闸门：时效、CAS、签名与 Undo
+
+## 11.1 Proposal 接受前六道门
+
+1. **Plan Head**：`basePlanVersionId` 必须仍等于当前 active head；
+2. **Snapshot**：`inputSnapshotSignature` 必须与冻结输入一致；
+3. **Premise Closure**：每个 `requiredPremiseId` 都存在、可追溯且对当前用途有效；
+4. **Freshness**：动态前提必须 current，`earliestPremiseExpiry` 和 Proposal `expiresAt` 未到期；
+5. **Validation**：重新计算 `validationSignature`，确认 patch、指标、硬约束和证据闭包未变化；
+6. **Idempotency**：同一动作只追加一次 PlanVersion + ReviewAction；并发 accept 只有一个 CAS 成功。
+
+任一条件失败，Proposal 进入 `stale` / `expired` / `needs_refresh`，用户只能重算或显式 rebase，不能强行提交旧方案。
+
+## 11.2 三个签名，各自回答不同问题
+
+| 签名 | 绑定内容 | 回答的问题 |
+|---|---|---|
+| Plan Content Signature | 实际行程内容、费用、住宿、约束结果 | 当前计划内容是否与某版本一致？ |
+| Dream Output Signature | 固定输入下的 Claims、Conflicts、Scenarios、Proposals | 同一场 Dream 是否可重放？ |
+| Audit Signature | 追加的 ReviewAction / MemoryAction / reversal | 决策历史是否完整、是否被抹除？ |
+
+## 11.3 Undo 不是删除历史
+
+- 无后继版本：原子追加 reversal，active head 回到父版本；
+- 有后继版本：领域协议禁止静默回退，并要求 resolution；cascade invalidate 与从父版本新建分支属于协议扩展，当前 P0 只保留安全取消；
+- duplicate undo 使用 idempotencyKey 返回同一 reversal；
+- 编辑方案保存 deterministic forward patch 和 inverse patch；
+- Undo 后 Plan Content Signature 恢复 V3，但 Audit Signature 必须继续变化；
+- 计划提交和记忆提交分别撤销，互不隐式捆绑。
+
+---
+
+# 12. 离线架构与模型权限
+
+## 12.1 分层
+
+1. **Presentation**：React + TypeScript；Guided Demo / Lab / Research；Product / Engineer 双视角；无业务规则；
+2. **Application**：runDream、reviewProposal、undoReview、resetDemo、状态机与 repository；
+3. **Deterministic Domain Kernel**：时间归一化、证据校验、Claim consolidation、冲突、模拟、硬约束、稳定排序、canonical serializer 与签名；
+4. **Adapter**：DeterministicAdapter；可选 SidecarAdapter；
+5. **Data**：版本化合成 Episodes、InventorySnapshots、Rules、Golden Outputs、Research Sources。
+
+默认运行时不加载远程字体、地图、图片、脚本或分析。所有业务输入使用固定时钟、IANA 时区、seed 和版本化 JSON；核心路径禁止 `Date.now` 和 `Math.random`。
+
+## 12.2 可选 localhost sidecar
+
+真实 LLM 只允许：
+
+- 自然语言 → ClaimCandidate；
+- 冲突/目标 → HypothesisCandidate；
+- 内核批准的 WakeReportModel → 叙事草稿。
+
+真实 LLM 不允许：决定时效或来源优先级、解析硬事实、计算预算/容量/营业/步行、绕过验证排序、写入 PlanVersion / Semantic Memory、执行任何外部动作。
+
+安全约束：仅 `127.0.0.1`、短期 session token、严格 CORS、字段级脱敏、大小限制、超时取消、schema 校验、token 白名单、纯文本渲染。失败时 **fail closed**，不产生部分提交，并显式切回 Local Deterministic。
+
+---
+
+# 13. 隐私、人类控制与删除
+
+- 全局、旅行、会话 Scope 明确隔离；同行者信息默认只限当前旅行；
+- 提供 Temporary Trip / 不留记忆模式；
+- 敏感信息不得通过行为静默推断或长期保存；
+- 个性化、营销和模型训练分别授权；
+- consentScope、allowedUses、redactionPolicy 由 kernel policy gate 强制执行；
+- 浏览器包、日志和飞书交付不得包含密钥或访问 token；
+- 预订、付款、改签、取消、签证和健康安全始终需要人类确认；
+- 偏好记忆删除使用 tombstone + 派生失效；法定交易审计按保留政策处理，二者不能混为“清空历史”。
+
+---
+
+# 14. 评测与上线门槛
+
+## 14.1 Demo 评价指标
+
+- 断网 Dream Run 20/20 成功；
+- 同一快照、时钟和 seed 的 Dream Output Signature 完全一致；
+- 3 个黄金冲突全部发现；2 个可行方案均为 0 硬约束违反；
+- 100% Proposal 有来源、时间状态、置信类别和 Plan Diff；
+- 两次交互内到达原始证据；接受和 Undo 均不超过三次交互；
+- 200 Episodes 的本地 kernel run P95 < 1.5 秒（不含演示动画）；
+- Adapter 失败无部分提交、状态丢失或静默混合。
+
+## 14.2 测试矩阵
+
+| 层级 | 核心覆盖 |
+|---|---|
+| Unit | 时区/DST、来源策略、supersession、容量/预算/营业/步行、canonical、reducer、undo |
+| Golden | 东京 fixture 的 12 Claims、3 Conflicts、2 Scenarios、Wake Report、输入/输出签名 |
+| Property | 幂等、accept→undo、证据闭包、simulated 不入 factual、Candidate 未确认不影响排序、stale CAS |
+| Adapter Contract | schema、timeout、invalid JSON、无关 evidenceRef、幻觉 token、HTML/script、超大响应、CORS |
+| E2E | P0：offline、run、compare、evidence、accept、memory confirm、两类 undo、视角切换、failure recovery；Reset / Replay 由领域或协议测试覆盖 |
+| Accessibility | 键盘、焦点、读屏标签、非颜色表达、reduced motion、图谱列表替代 |
+
+上线前必须保留真实 OTA 系统刷新与二次确认：合成库存只用于规划演示，即使 Proposal 在 Dream 时有效，也不具有交易执行资格。
+
+---
+
+# 15. 关键逻辑画板
+
+远端文档已嵌入三个独立 board token，并用对应的可编辑 DSL 填充；2026-08-02 读回查询分别得到 88、61、60 个节点，均为非空。画板内容不是截图替代品，必须保持可编辑。本地 XML 保留三个 blank 标记用于可复现创建，绝不用于覆盖已发布画板。
+
+## 15.1 Dreaming 端到端泳道
+
+Traveler / OTA Agent / Deterministic Core / Optional LLM / Human Review，从 Awake Capture 进入 11 阶段 Dream Sandbox，再到 V4 Draft 与 Undo。
+
+<whiteboard type="blank"></whiteboard>
+
+## 15.2 记忆分层与证据血缘
+
+展示六个记忆命名空间、Proposal 到 SourceRef 的逐级来源链，以及 Candidate Memory 在确认前的隔离区。
+
+<whiteboard type="blank"></whiteboard>
+
+## 15.3 离线架构与安全边界
+
+展示 Browser / Application / Domain / Store / Synthetic Data、可选 localhost sidecar、fail-closed 路径和外部写入禁区。
+
+<whiteboard type="blank"></whiteboard>
+
+---
+
+# 16. Definition of Done
+
+- [x] 设计基线明确：路线 B、离线优先、证据图谱 + 确定性模拟；
+- [x] 黄金故事、3 个冲突、2 个方案和 Candidate Memory 有精确真值；
+- [x] 产品 4 阶段与工程 11 阶段映射完整；
+- [x] Proposal、CAS、三签名、Plan/Memory 独立审核和 Undo 规则完整；
+- [x] LLM 权限、隐私、时效、模拟/事实隔离和外部写禁区完整；
+- [x] 评测矩阵、性能口径和可访问性门槛完整；
+- [x] 三份可编辑飞书画板 DSL 已定义，并使用稳定节点 ID 与语义色图例；
+- [x] 远端飞书文档与三个 board token 已创建并完成读回；
+- [x] 三张画板已上传并查询为非空：88 / 61 / 60 个节点；
+- [x] 单元测试 366 / 366、E2E 7 / 7 与 build 均通过；E2E 拦截确认 0 次外部网络请求；
+- [x] 6 张桌面截图均为 1440×900，1 张移动截图为 390×844，并完成视觉验收。
+
+> 远端文档、board token、节点读回、测试结果和截图尺寸均已有可核验证据；以上勾选记录的是 2026-08-02 的最终交付状态。
+
+---
+
+# 17. 本地工程索引
+
+- 设计规格：`../../docs/superpowers/specs/2026-08-01-ota-dreaming-memory-lab-design.md`
+- 实施计划：`../../docs/superpowers/plans/2026-08-01-ota-dreaming-memory-lab.md`
+- 黄金 fixture：`../src/data/tokyoFixture.ts`
+- Dream 管线：`../src/domain/runDream.ts`
+- 证据与来源策略：`../src/domain/evidence.ts`
+- 冲突与模拟：`../src/domain/conflicts.ts`、`../src/domain/simulator.ts`
+- Sidecar 安全边界：`../src/adapters/SidecarAdapter.ts`
+
+本地运行（在 `dreaming-memory-lab/` 目录）：
+
+```shell
+npm ci
+npm run dev
+npm run test
+npm run build
+npm run test:e2e
+```
+
+---
+
+# 18. 来源书签
+
+访问日期：2026-08-02。外部链接只用于研究，不参与离线 Demo 的运行时决策。
+
+## 18.1 行业与产品
+
+- [OpenAI｜ChatGPT Memory Dreaming](https://openai.com/index/chatgpt-memory-dreaming/)
+- [OpenAI｜Memory FAQ](https://help.openai.com/en/articles/8590148-memory-faq)
+- [Anthropic｜Dreams for managed agents](https://platform.claude.com/docs/en/managed-agents/dreams)
+- [Letta｜Sleep-time Compute](https://www.letta.com/blog/sleep-time-compute/)
+- [Letta｜Towards Agents That Learn](https://www.letta.com/blog/towards-agents-that-learn/)
+- [Honcho｜Dreaming](https://honcho.dev/docs/v3/documentation/features/advanced/dreaming)
+- [OpenClaw｜Dreaming](https://docs.openclaw.ai/concepts/dreaming)
+- [LangMem](https://langchain-ai.github.io/langmem/)
+- [Zep / Graphiti｜Overview](https://help.getzep.com/graphiti/getting-started/overview)
+- [Booking.com｜Privacy Notice / AI Memories](https://www.booking.com/content/privacy.html)
+- [Expedia｜Romie](https://www.expedia.com/newsroom/spring-product-release-2024/)
+- [Expedia Group｜AI Trust Gap](https://ir.expediagroup.com/news-and-events/news/news-details/2026/Expedia-Group-Reveals-The-AI-Trust-Gap-Travelers-Embrace-AI-for-Planning-but-Rely-on-Trusted-Brands-to-Book/default.aspx)
+- [Trip.com｜Trip.Planner](https://www.trip.com/newsroom/trip-com-launches-trip-planner-smart-itineraries-tailored-to-your-travel-style-with-real-time-recommendations/)
+- [Google｜Travel Canvas](https://blog.google/products-and-platforms/products/search/agentic-plans-booking-travel-canvas-ai-mode/)
+
+## 18.2 学术与技术基础
+
+- [Generative Agents](https://doi.org/10.1145/3586183.3606763)
+- [Sleep-time Compute](https://arxiv.org/abs/2504.13171)
+- [Complementary Learning Systems](https://doi.org/10.1037/0033-295X.102.3.419)
+- [Prioritized Memory Access](https://doi.org/10.1038/s41593-018-0232-z)
+- [LoCoMo](https://doi.org/10.18653/v1/2024.acl-long.747)
+- [LongMemEval](https://openreview.net/pdf?id=wIonk5yTDq)
+- [Temporal Databases](https://doi.org/10.1145/318898.318921)
+- [GDPR](https://eur-lex.europa.eu/eli/reg/2016/679/)
+
+<callout emoji="✅" background-color="light-green" border-color="green">
+
+**交付判断**：当读者能从“奶奶加入”一路追到 Claim、Conflict、Scenario、Proposal、V4 Draft 与 Undo，并能指出模型在哪里被确定性内核拦住，这套 Dreaming 设计才算成立。
+
+</callout>

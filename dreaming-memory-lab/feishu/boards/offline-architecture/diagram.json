@@ -1,0 +1,910 @@
+{
+  "version": 2,
+  "nodes": [
+    {
+      "type": "frame",
+      "id": "offline-architecture-root",
+      "x": 0,
+      "y": 0,
+      "width": 1500,
+      "height": "fit-content",
+      "layout": "vertical",
+      "gap": 24,
+      "padding": 32,
+      "fillColor": "#F6F1E8",
+      "borderColor": "#18212B",
+      "borderWidth": 2,
+      "borderRadius": 16,
+      "children": [
+        {
+          "type": "text",
+          "id": "offline-architecture-title",
+          "width": "fill-container",
+          "height": "fit-content",
+          "text": "离线架构与安全边界｜确定性业务内核掌握真相，模型只产候选",
+          "fontSize": 26,
+          "textColor": "#11161D",
+          "textAlign": "center",
+          "verticalAlign": "middle"
+        },
+        {
+          "type": "text",
+          "id": "offline-architecture-subtitle",
+          "width": "fill-container",
+          "height": "fit-content",
+          "text": "默认浏览器端完全离线｜可选 localhost sidecar 仅做抽取、假设与叙事｜所有交易外部写入硬禁止",
+          "fontSize": 14,
+          "textColor": "#646A73",
+          "textAlign": "center",
+          "verticalAlign": "middle"
+        },
+        {
+          "type": "frame",
+          "id": "offline-mode-strip",
+          "width": "fill-container",
+          "height": "fit-content",
+          "layout": "horizontal",
+          "gap": 16,
+          "padding": 16,
+          "alignItems": "stretch",
+          "fillColor": "#18212B",
+          "borderColor": "#18212B",
+          "borderWidth": 2,
+          "borderRadius": 8,
+          "children": [
+            {
+              "type": "rect",
+              "id": "mode-local-deterministic",
+              "width": "fill-container",
+              "height": "fit-content",
+              "text": "DEFAULT｜Local Deterministic\n断网运行 · 固定输入 · 可重放",
+              "fillColor": "#DFF5E5",
+              "borderColor": "#509863",
+              "borderWidth": 2,
+              "borderRadius": 8,
+              "fontSize": 14,
+              "textColor": "#1F2329",
+              "textAlign": "center",
+              "verticalAlign": "middle"
+            },
+            {
+              "type": "rect",
+              "id": "mode-local-sidecar",
+              "width": "fill-container",
+              "height": "fit-content",
+              "text": "OPTIONAL｜Local Sidecar\n显式启用 · 127.0.0.1 · fail closed",
+              "fillColor": "#FEF1CE",
+              "borderColor": "#D4B45B",
+              "borderWidth": 2,
+              "borderDash": "dashed",
+              "borderRadius": 8,
+              "fontSize": 14,
+              "textColor": "#1F2329",
+              "textAlign": "center",
+              "verticalAlign": "middle"
+            },
+            {
+              "type": "rect",
+              "id": "mode-synthetic-data",
+              "width": "fill-container",
+              "height": "fit-content",
+              "text": "DATA｜Synthetic OTA Snapshot\nasOf / expiresAt · 未预订 · 预订前刷新",
+              "fillColor": "#F0F4FC",
+              "borderColor": "#5178C6",
+              "borderWidth": 2,
+              "borderRadius": 8,
+              "fontSize": 14,
+              "textColor": "#1F2329",
+              "textAlign": "center",
+              "verticalAlign": "middle"
+            }
+          ]
+        },
+        {
+          "type": "frame",
+          "id": "offline-architecture-body",
+          "width": "fill-container",
+          "height": "fit-content",
+          "layout": "horizontal",
+          "gap": 24,
+          "padding": 0,
+          "alignItems": "stretch",
+          "children": [
+            {
+              "type": "frame",
+              "id": "offline-main-layers",
+              "width": "fill-container",
+              "height": "fit-content",
+              "layout": "vertical",
+              "gap": 16,
+              "padding": 0,
+              "children": [
+                {
+                  "type": "frame",
+                  "id": "offline-presentation-row",
+                  "width": "fill-container",
+                  "height": "fit-content",
+                  "layout": "horizontal",
+                  "gap": 24,
+                  "padding": 0,
+                  "alignItems": "center",
+                  "children": [
+                    {
+                      "type": "text",
+                      "id": "offline-presentation-label",
+                      "width": 110,
+                      "height": "fit-content",
+                      "text": "浏览器层",
+                      "fontSize": 20,
+                      "textColor": "#1F2329",
+                      "textAlign": "right",
+                      "verticalAlign": "middle"
+                    },
+                    {
+                      "type": "frame",
+                      "id": "offline-presentation-layer",
+                      "width": "fill-container",
+                      "height": "fit-content",
+                      "layout": "horizontal",
+                      "gap": 16,
+                      "padding": 20,
+                      "alignItems": "stretch",
+                      "fillColor": "#F0F4FC",
+                      "borderColor": "#5178C6",
+                      "borderWidth": 2,
+                      "borderRadius": 8,
+                      "children": [
+                        {
+                          "type": "rect",
+                          "id": "ui-guided-demo",
+                          "width": "fill-container",
+                          "height": "fit-content",
+                          "text": "React UI\nGuided Demo",
+                          "fillColor": "#FFFFFF",
+                          "borderColor": "#5178C6",
+                          "borderWidth": 2,
+                          "borderRadius": 8,
+                          "fontSize": 14,
+                          "textColor": "#1F2329"
+                        },
+                        {
+                          "type": "rect",
+                          "id": "ui-lab-research",
+                          "width": "fill-container",
+                          "height": "fit-content",
+                          "text": "Lab / Research\nProduct ↔ Engineer",
+                          "fillColor": "#FFFFFF",
+                          "borderColor": "#5178C6",
+                          "borderWidth": 2,
+                          "borderRadius": 8,
+                          "fontSize": 14,
+                          "textColor": "#1F2329"
+                        },
+                        {
+                          "type": "rect",
+                          "id": "ui-app-store",
+                          "width": "fill-container",
+                          "height": "fit-content",
+                          "text": "App Store / Reducer\n单一 projection 状态",
+                          "fillColor": "#FFFFFF",
+                          "borderColor": "#5178C6",
+                          "borderWidth": 2,
+                          "borderRadius": 8,
+                          "fontSize": 14,
+                          "textColor": "#1F2329"
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "type": "frame",
+                  "id": "offline-application-row",
+                  "width": "fill-container",
+                  "height": "fit-content",
+                  "layout": "horizontal",
+                  "gap": 24,
+                  "padding": 0,
+                  "alignItems": "center",
+                  "children": [
+                    {
+                      "type": "text",
+                      "id": "offline-application-label",
+                      "width": 110,
+                      "height": "fit-content",
+                      "text": "应用层",
+                      "fontSize": 20,
+                      "textColor": "#1F2329",
+                      "textAlign": "right",
+                      "verticalAlign": "middle"
+                    },
+                    {
+                      "type": "frame",
+                      "id": "offline-application-layer",
+                      "width": "fill-container",
+                      "height": "fit-content",
+                      "layout": "horizontal",
+                      "gap": 16,
+                      "padding": 20,
+                      "alignItems": "stretch",
+                      "fillColor": "#EAE2FE",
+                      "borderColor": "#8569CB",
+                      "borderWidth": 2,
+                      "borderRadius": 8,
+                      "children": [
+                        {
+                          "type": "rect",
+                          "id": "app-run-dream",
+                          "width": "fill-container",
+                          "height": "fit-content",
+                          "text": "runDream\n11 阶段 + cancel / replay",
+                          "fillColor": "#FFFFFF",
+                          "borderColor": "#8569CB",
+                          "borderWidth": 2,
+                          "borderRadius": 8,
+                          "fontSize": 14,
+                          "textColor": "#1F2329"
+                        },
+                        {
+                          "type": "rect",
+                          "id": "app-review-cas",
+                          "width": "fill-container",
+                          "height": "fit-content",
+                          "text": "Review / CAS\nPlan 与 Memory 独立提交",
+                          "fillColor": "#FFFFFF",
+                          "borderColor": "#8569CB",
+                          "borderWidth": 2,
+                          "borderRadius": 8,
+                          "fontSize": 14,
+                          "textColor": "#1F2329"
+                        },
+                        {
+                          "type": "rect",
+                          "id": "app-undo-reset",
+                          "width": "fill-container",
+                          "height": "fit-content",
+                          "text": "Undo / Reset\n反向事件 + 安全恢复",
+                          "fillColor": "#FFFFFF",
+                          "borderColor": "#8569CB",
+                          "borderWidth": 2,
+                          "borderRadius": 8,
+                          "fontSize": 14,
+                          "textColor": "#1F2329"
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "type": "frame",
+                  "id": "offline-adapter-row",
+                  "width": "fill-container",
+                  "height": "fit-content",
+                  "layout": "horizontal",
+                  "gap": 24,
+                  "padding": 0,
+                  "alignItems": "center",
+                  "children": [
+                    {
+                      "type": "text",
+                      "id": "offline-adapter-label",
+                      "width": 110,
+                      "height": "fit-content",
+                      "text": "适配器层",
+                      "fontSize": 20,
+                      "textColor": "#1F2329",
+                      "textAlign": "right",
+                      "verticalAlign": "middle"
+                    },
+                    {
+                      "type": "frame",
+                      "id": "offline-adapter-layer",
+                      "width": "fill-container",
+                      "height": "fit-content",
+                      "layout": "horizontal",
+                      "gap": 16,
+                      "padding": 20,
+                      "alignItems": "stretch",
+                      "fillColor": "#FEF1CE",
+                      "borderColor": "#D4B45B",
+                      "borderWidth": 2,
+                      "borderRadius": 8,
+                      "children": [
+                        {
+                          "type": "rect",
+                          "id": "adapter-deterministic",
+                          "width": "fill-container",
+                          "height": "fit-content",
+                          "text": "DeterministicAdapter\n默认 · 无网络 · 结构化输出",
+                          "fillColor": "#FFFFFF",
+                          "borderColor": "#D4B45B",
+                          "borderWidth": 2,
+                          "borderRadius": 8,
+                          "fontSize": 14,
+                          "textColor": "#1F2329"
+                        },
+                        {
+                          "type": "rect",
+                          "id": "adapter-sidecar",
+                          "width": "fill-container",
+                          "height": "fit-content",
+                          "text": "SidecarAdapter\n显式模式 · 严格 schema",
+                          "fillColor": "#FFFFFF",
+                          "borderColor": "#D4B45B",
+                          "borderWidth": 2,
+                          "borderDash": "dashed",
+                          "borderRadius": 8,
+                          "fontSize": 14,
+                          "textColor": "#1F2329"
+                        },
+                        {
+                          "type": "rect",
+                          "id": "adapter-contract",
+                          "width": "fill-container",
+                          "height": "fit-content",
+                          "text": "Adapter Contract\nextract · hypothesize · narrate",
+                          "fillColor": "#FFFFFF",
+                          "borderColor": "#D4B45B",
+                          "borderWidth": 2,
+                          "borderRadius": 8,
+                          "fontSize": 14,
+                          "textColor": "#1F2329"
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "type": "frame",
+                  "id": "offline-kernel-row",
+                  "width": "fill-container",
+                  "height": "fit-content",
+                  "layout": "horizontal",
+                  "gap": 24,
+                  "padding": 0,
+                  "alignItems": "center",
+                  "children": [
+                    {
+                      "type": "text",
+                      "id": "offline-kernel-label",
+                      "width": 110,
+                      "height": "fit-content",
+                      "text": "领域内核",
+                      "fontSize": 20,
+                      "textColor": "#1F2329",
+                      "textAlign": "right",
+                      "verticalAlign": "middle"
+                    },
+                    {
+                      "type": "frame",
+                      "id": "offline-kernel-layer",
+                      "width": "fill-container",
+                      "height": "fit-content",
+                      "layout": "horizontal",
+                      "gap": 16,
+                      "padding": 20,
+                      "alignItems": "stretch",
+                      "fillColor": "#DFF5E5",
+                      "borderColor": "#509863",
+                      "borderWidth": 2,
+                      "borderRadius": 8,
+                      "children": [
+                        {
+                          "type": "rect",
+                          "id": "kernel-evidence-time",
+                          "width": "fill-container",
+                          "height": "fit-content",
+                          "text": "Evidence + Time\nanchor / policy / TTL",
+                          "fillColor": "#FFFFFF",
+                          "borderColor": "#509863",
+                          "borderWidth": 2,
+                          "borderRadius": 8,
+                          "fontSize": 14,
+                          "textColor": "#1F2329"
+                        },
+                        {
+                          "type": "rect",
+                          "id": "kernel-conflict-constraints",
+                          "width": "fill-container",
+                          "height": "fit-content",
+                          "text": "Conflict + Constraints\n容量 / 预算 / 营业 / 路径",
+                          "fillColor": "#FFFFFF",
+                          "borderColor": "#509863",
+                          "borderWidth": 2,
+                          "borderRadius": 8,
+                          "fontSize": 14,
+                          "textColor": "#1F2329"
+                        },
+                        {
+                          "type": "rect",
+                          "id": "kernel-simulator-ranker",
+                          "width": "fill-container",
+                          "height": "fit-content",
+                          "text": "Simulator + Ranker\n只读 patch · 硬约束先淘汰",
+                          "fillColor": "#FFFFFF",
+                          "borderColor": "#509863",
+                          "borderWidth": 2,
+                          "borderRadius": 8,
+                          "fontSize": 14,
+                          "textColor": "#1F2329"
+                        },
+                        {
+                          "type": "rect",
+                          "id": "kernel-canonical-signatures",
+                          "width": "fill-container",
+                          "height": "fit-content",
+                          "text": "Canonical + Signatures\nPlan / Dream / Audit",
+                          "fillColor": "#FFFFFF",
+                          "borderColor": "#509863",
+                          "borderWidth": 2,
+                          "borderRadius": 8,
+                          "fontSize": 14,
+                          "textColor": "#1F2329"
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "type": "frame",
+                  "id": "offline-data-row",
+                  "width": "fill-container",
+                  "height": "fit-content",
+                  "layout": "horizontal",
+                  "gap": 24,
+                  "padding": 0,
+                  "alignItems": "center",
+                  "children": [
+                    {
+                      "type": "text",
+                      "id": "offline-data-label",
+                      "width": 110,
+                      "height": "fit-content",
+                      "text": "只读数据",
+                      "fontSize": 20,
+                      "textColor": "#1F2329",
+                      "textAlign": "right",
+                      "verticalAlign": "middle"
+                    },
+                    {
+                      "type": "frame",
+                      "id": "offline-data-layer",
+                      "width": "fill-container",
+                      "height": "fit-content",
+                      "layout": "horizontal",
+                      "gap": 0,
+                      "padding": 20,
+                      "justifyContent": "space-around",
+                      "alignItems": "center",
+                      "fillColor": "#F0F4FC",
+                      "borderColor": "#5178C6",
+                      "borderWidth": 2,
+                      "borderRadius": 8,
+                      "children": [
+                        {
+                          "type": "cylinder",
+                          "id": "data-episodes",
+                          "width": 180,
+                          "height": "fit-content",
+                          "text": "Episodes\n9 条事件 + SourceRef",
+                          "fillColor": "#FFFFFF",
+                          "borderColor": "#5178C6",
+                          "borderWidth": 2,
+                          "fontSize": 14,
+                          "textColor": "#1F2329"
+                        },
+                        {
+                          "type": "cylinder",
+                          "id": "data-inventory-rules",
+                          "width": 180,
+                          "height": "fit-content",
+                          "text": "Inventory + Rules\n版本化 JSON / asOf / expiry",
+                          "fillColor": "#FFFFFF",
+                          "borderColor": "#5178C6",
+                          "borderWidth": 2,
+                          "fontSize": 14,
+                          "textColor": "#1F2329"
+                        },
+                        {
+                          "type": "cylinder",
+                          "id": "data-golden-research",
+                          "width": 180,
+                          "height": "fit-content",
+                          "text": "Golden + Research\n固定真值 / 本地引用摘要",
+                          "fillColor": "#FFFFFF",
+                          "borderColor": "#5178C6",
+                          "borderWidth": 2,
+                          "fontSize": 14,
+                          "textColor": "#1F2329"
+                        },
+                        {
+                          "type": "cylinder",
+                          "id": "data-ui-projection",
+                          "width": 180,
+                          "height": "fit-content",
+                          "text": "Local Projection\n仅 UI 审核状态 / 可安全重置",
+                          "fillColor": "#FFFFFF",
+                          "borderColor": "#5178C6",
+                          "borderWidth": 2,
+                          "fontSize": 14,
+                          "textColor": "#1F2329"
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "frame",
+              "id": "sidecar-security-boundary",
+              "width": 300,
+              "height": "fill-container",
+              "layout": "vertical",
+              "gap": 16,
+              "padding": 20,
+              "alignItems": "stretch",
+              "justifyContent": "center",
+              "fillColor": "#FEF1CE",
+              "borderColor": "#D4B45B",
+              "borderWidth": 2,
+              "borderDash": "dashed",
+              "borderRadius": 12,
+              "children": [
+                {
+                  "type": "text",
+                  "id": "sidecar-security-title",
+                  "width": "fill-container",
+                  "height": "fit-content",
+                  "text": "Optional Local Sidecar",
+                  "fontSize": 20,
+                  "textColor": "#1F2329",
+                  "textAlign": "center"
+                },
+                {
+                  "type": "rect",
+                  "id": "sidecar-endpoint",
+                  "width": "fill-container",
+                  "height": "fit-content",
+                  "text": "127.0.0.1 only\n短期 session token · 严格 CORS",
+                  "fillColor": "#FFFFFF",
+                  "borderColor": "#D4B45B",
+                  "borderWidth": 2,
+                  "borderRadius": 8,
+                  "fontSize": 14,
+                  "textColor": "#1F2329"
+                },
+                {
+                  "type": "rect",
+                  "id": "sidecar-allowed-capabilities",
+                  "width": "fill-container",
+                  "height": "fit-content",
+                  "text": "仅允许\nClaimCandidate 抽取\nHypothesisCandidate\nWake Narration 草稿",
+                  "fillColor": "#FFFFFF",
+                  "borderColor": "#D4B45B",
+                  "borderWidth": 2,
+                  "borderDash": "dashed",
+                  "borderRadius": 8,
+                  "fontSize": 14,
+                  "textColor": "#1F2329",
+                  "textAlign": "left"
+                },
+                {
+                  "type": "rect",
+                  "id": "sidecar-input-controls",
+                  "width": "fill-container",
+                  "height": "fit-content",
+                  "text": "输入控制\n字段脱敏 · consentScope\n大小限制 · timeout / abort",
+                  "fillColor": "#FFFFFF",
+                  "borderColor": "#D4B45B",
+                  "borderWidth": 2,
+                  "borderRadius": 8,
+                  "fontSize": 14,
+                  "textColor": "#1F2329",
+                  "textAlign": "left"
+                },
+                {
+                  "type": "rect",
+                  "id": "sidecar-validation",
+                  "width": "fill-container",
+                  "height": "fit-content",
+                  "text": "输出控制\nschema + evidence validation\n白名单 token · 纯文本渲染",
+                  "fillColor": "#FFFFFF",
+                  "borderColor": "#D4B45B",
+                  "borderWidth": 2,
+                  "borderRadius": 8,
+                  "fontSize": 14,
+                  "textColor": "#1F2329",
+                  "textAlign": "left"
+                },
+                {
+                  "type": "rect",
+                  "id": "sidecar-fail-closed",
+                  "width": "fill-container",
+                  "height": "fit-content",
+                  "text": "FAIL CLOSED\n超时 / 无效 JSON / 越界引用\n无部分提交 → 回退本地模式",
+                  "fillColor": "#FEE3E2",
+                  "borderColor": "#D25D5A",
+                  "borderWidth": 2,
+                  "borderRadius": 8,
+                  "fontSize": 14,
+                  "textColor": "#1F2329",
+                  "textAlign": "center"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "type": "frame",
+          "id": "forbidden-write-boundary",
+          "width": "fill-container",
+          "height": "fit-content",
+          "layout": "vertical",
+          "gap": 14,
+          "padding": 20,
+          "fillColor": "#FEE3E2",
+          "borderColor": "#D25D5A",
+          "borderWidth": 2,
+          "borderDash": "dashed",
+          "borderRadius": 8,
+          "children": [
+            {
+              "type": "text",
+              "id": "forbidden-write-title",
+              "width": "fill-container",
+              "height": "fit-content",
+              "text": "外部写入禁区｜Dream Sandbox、Adapter 与 LLM 均没有交易执行权",
+              "fontSize": 20,
+              "textColor": "#1F2329",
+              "textAlign": "center"
+            },
+            {
+              "type": "frame",
+              "id": "forbidden-write-actions",
+              "width": "fill-container",
+              "height": "fit-content",
+              "layout": "horizontal",
+              "gap": 16,
+              "padding": 0,
+              "alignItems": "stretch",
+              "children": [
+                {
+                  "type": "rect",
+                  "id": "forbidden-booking",
+                  "width": "fill-container",
+                  "height": "fit-content",
+                  "text": "禁止自动预订",
+                  "fillColor": "#FFFFFF",
+                  "borderColor": "#D25D5A",
+                  "borderWidth": 2,
+                  "borderRadius": 8,
+                  "fontSize": 14,
+                  "textColor": "#1F2329"
+                },
+                {
+                  "type": "rect",
+                  "id": "forbidden-payment",
+                  "width": "fill-container",
+                  "height": "fit-content",
+                  "text": "禁止付款",
+                  "fillColor": "#FFFFFF",
+                  "borderColor": "#D25D5A",
+                  "borderWidth": 2,
+                  "borderRadius": 8,
+                  "fontSize": 14,
+                  "textColor": "#1F2329"
+                },
+                {
+                  "type": "rect",
+                  "id": "forbidden-change-cancel",
+                  "width": "fill-container",
+                  "height": "fit-content",
+                  "text": "禁止改签 / 取消",
+                  "fillColor": "#FFFFFF",
+                  "borderColor": "#D25D5A",
+                  "borderWidth": 2,
+                  "borderRadius": 8,
+                  "fontSize": 14,
+                  "textColor": "#1F2329"
+                },
+                {
+                  "type": "rect",
+                  "id": "forbidden-message",
+                  "width": "fill-container",
+                  "height": "fit-content",
+                  "text": "禁止外部消息",
+                  "fillColor": "#FFFFFF",
+                  "borderColor": "#D25D5A",
+                  "borderWidth": 2,
+                  "borderRadius": 8,
+                  "fontSize": 14,
+                  "textColor": "#1F2329"
+                },
+                {
+                  "type": "rect",
+                  "id": "forbidden-memory-plan-write",
+                  "width": "fill-container",
+                  "height": "fit-content",
+                  "text": "禁止直接写 Plan / Memory",
+                  "fillColor": "#FFFFFF",
+                  "borderColor": "#D25D5A",
+                  "borderWidth": 2,
+                  "borderRadius": 8,
+                  "fontSize": 14,
+                  "textColor": "#1F2329"
+                }
+              ]
+            },
+            {
+              "type": "rect",
+              "id": "forbidden-write-review-rule",
+              "width": "fill-container",
+              "height": "fit-content",
+              "text": "唯一允许的状态变化：用户审核通过 → CAS 原子追加 PlanVersion Draft / ReviewAction 或 confirmed Memory Claim / MemoryAction；真实 OTA 执行仍需刷新和二次确认。",
+              "fillColor": "#18212B",
+              "borderColor": "#18212B",
+              "borderWidth": 2,
+              "borderRadius": 8,
+              "fontSize": 14,
+              "textColor": "#FFFFFF",
+              "textAlign": "center"
+            }
+          ]
+        },
+        {
+          "type": "frame",
+          "id": "offline-architecture-legend",
+          "width": "fill-container",
+          "height": "fit-content",
+          "layout": "horizontal",
+          "gap": 16,
+          "padding": 16,
+          "alignItems": "stretch",
+          "fillColor": "#FFFFFF",
+          "borderColor": "#DEE0E3",
+          "borderWidth": 2,
+          "borderRadius": 8,
+          "children": [
+            {
+              "type": "rect",
+              "id": "architecture-legend-offline",
+              "width": "fill-container",
+              "height": "fit-content",
+              "text": "绿色：确定性 / 已验证",
+              "fillColor": "#DFF5E5",
+              "borderColor": "#509863",
+              "borderWidth": 2,
+              "borderRadius": 8,
+              "fontSize": 14,
+              "textColor": "#1F2329"
+            },
+            {
+              "type": "rect",
+              "id": "architecture-legend-adapter",
+              "width": "fill-container",
+              "height": "fit-content",
+              "text": "金色虚线：可选模型边界",
+              "fillColor": "#FEF1CE",
+              "borderColor": "#D4B45B",
+              "borderWidth": 2,
+              "borderDash": "dashed",
+              "borderRadius": 8,
+              "fontSize": 14,
+              "textColor": "#1F2329"
+            },
+            {
+              "type": "rect",
+              "id": "architecture-legend-data",
+              "width": "fill-container",
+              "height": "fit-content",
+              "text": "蓝色：只读数据 / 浏览器",
+              "fillColor": "#F0F4FC",
+              "borderColor": "#5178C6",
+              "borderWidth": 2,
+              "borderRadius": 8,
+              "fontSize": 14,
+              "textColor": "#1F2329"
+            },
+            {
+              "type": "rect",
+              "id": "architecture-legend-deny",
+              "width": "fill-container",
+              "height": "fit-content",
+              "text": "珊瑚虚线：拒绝 / 禁止边界",
+              "fillColor": "#FEE3E2",
+              "borderColor": "#D25D5A",
+              "borderWidth": 2,
+              "borderDash": "dashed",
+              "borderRadius": 8,
+              "fontSize": 14,
+              "textColor": "#1F2329"
+            },
+            {
+              "type": "rect",
+              "id": "architecture-legend-flow",
+              "width": "fill-container",
+              "height": "fit-content",
+              "text": "灰线：调用 / 数据流",
+              "fillColor": "#FFFFFF",
+              "borderColor": "#BBBFC4",
+              "borderWidth": 2,
+              "borderRadius": 8,
+              "fontSize": 14,
+              "textColor": "#1F2329"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "type": "connector",
+      "id": "architecture-ui-to-application",
+      "connector": {
+        "from": "ui-app-store",
+        "to": "app-run-dream",
+        "fromAnchor": "bottom",
+        "toAnchor": "top",
+        "lineShape": "polyline",
+        "lineColor": "#BBBFC4",
+        "lineWidth": 2,
+        "endArrow": "arrow"
+      }
+    },
+    {
+      "type": "connector",
+      "id": "architecture-application-to-adapter",
+      "connector": {
+        "from": "app-run-dream",
+        "to": "adapter-contract",
+        "fromAnchor": "bottom",
+        "toAnchor": "top",
+        "lineShape": "polyline",
+        "lineColor": "#BBBFC4",
+        "lineWidth": 2,
+        "endArrow": "arrow"
+      }
+    },
+    {
+      "type": "connector",
+      "id": "architecture-adapter-to-kernel",
+      "connector": {
+        "from": "adapter-contract",
+        "to": "kernel-evidence-time",
+        "fromAnchor": "bottom",
+        "toAnchor": "top",
+        "lineShape": "polyline",
+        "lineColor": "#BBBFC4",
+        "lineWidth": 2,
+        "endArrow": "arrow"
+      }
+    },
+    {
+      "type": "connector",
+      "id": "architecture-data-to-kernel",
+      "connector": {
+        "from": "data-inventory-rules",
+        "to": "kernel-simulator-ranker",
+        "fromAnchor": "top",
+        "toAnchor": "bottom",
+        "lineShape": "polyline",
+        "lineColor": "#BBBFC4",
+        "lineWidth": 2,
+        "endArrow": "arrow"
+      }
+    },
+    {
+      "type": "connector",
+      "id": "architecture-sidecar-opt-in",
+      "connector": {
+        "from": "adapter-sidecar",
+        "to": "sidecar-endpoint",
+        "lineShape": "polyline",
+        "lineColor": "#BBBFC4",
+        "lineWidth": 2,
+        "lineStyle": "dashed",
+        "endArrow": "arrow"
+      }
+    }
+  ]
+}

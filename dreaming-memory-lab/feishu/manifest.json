@@ -1,0 +1,272 @@
+{
+  "schemaVersion": "1.0.0",
+  "projectId": "ota-dreaming-memory-lab",
+  "deliveryName": "Dreaming Memory Lab｜OTA 旅行 Agent 产品与技术设计",
+  "preparedOn": "2026-08-02",
+  "status": "remote_delivery_verified",
+  "scope": "Local Feishu document source, editable whiteboard DSL, rendered previews, remote publication, and remote read-back evidence",
+  "document": {
+    "title": "Dreaming Memory Lab｜OTA 旅行 Agent 产品与技术设计",
+    "path": "dreaming-memory-lab/feishu/design-document.xml",
+    "format": "lark-flavored-markdown-with-xml-blocks",
+    "bytes": 28714,
+    "sha256": "9a3d6d7ea02553b043ab6de99a93443ebe14eaf39160d224ad93635649ac5b97",
+    "blankWhiteboardCount": 3,
+    "blankWhiteboardPurpose": "Reproducible creation source only; never overwrite published boards because whiteboard tokens are server-managed.",
+    "remote": {
+      "documentId": "MkWTdT5CUodefbxIdUicKOOjnvb",
+      "url": "https://my.feishu.cn/docx/MkWTdT5CUodefbxIdUicKOOjnvb",
+      "revisionIdAtCreation": 5,
+      "identity": "bot",
+      "permissionGrant": "current_cli_user_full_access",
+      "createdAt": "2026-08-02T11:06:45+08:00",
+      "finalizedAt": "2026-08-02T12:30:00+08:00",
+      "revisionIdAfterFinalization": 29,
+      "embeddedWhiteboardCount": 3,
+      "readBack": "passed"
+    },
+    "validation": {
+      "titleElementPresent": true,
+      "placeholderScan": "passed",
+      "requiredSectionScan": "passed",
+      "larkCliCreateDryRun": "passed",
+      "dryRunInput": "--content @dreaming-memory-lab/feishu/design-document.xml"
+    }
+  },
+  "whiteboards": [
+    {
+      "slot": 1,
+      "id": "dreaming-flow",
+      "title": "Dreaming 端到端泳道",
+      "purpose": "展示 Awake Capture、Recall、Reconcile、Imagine、Wake、Human Review、CAS 与 Undo 的完整边界",
+      "dsl": {
+        "path": "dreaming-memory-lab/feishu/boards/dreaming-flow/diagram.json",
+        "bytes": 43611,
+        "sha256": "8a180fbee5191af7f373b1c0596d0d24121a2f26f7831f263cfb7b9bd3c6a69e",
+        "version": 2,
+        "declaredNodeCount": 88,
+        "connectorCount": 6
+      },
+      "preview": {
+        "path": "dreaming-memory-lab/feishu/boards/dreaming-flow/diagram.png",
+        "bytes": 294657,
+        "sha256": "96ba5286eb009d11130a3b76477b73892534822092fc0f8f731ba8406ab59682",
+        "pixelWidth": 1728,
+        "pixelHeight": 1539,
+        "visualInspection": "passed"
+      },
+      "layout": {
+        "path": "dreaming-memory-lab/feishu/boards/dreaming-flow/layout.json",
+        "bytes": 11624,
+        "sha256": "85f2fe23aefe99cdaf76d7531c3994f721dad77c38ca24369a34368763202ca0"
+      },
+      "check": {
+        "errors": 0,
+        "warnings": 6,
+        "textOverflow": 0,
+        "nodeOverlap": 6,
+        "textOcclusion": 0,
+        "warningDisposition": "expected_container_containment_verified_visually",
+        "note": "The six warnings are 100% containment reports between stage-cell frames and their intended child cards; no card-to-card collision or clipping is visible."
+      },
+      "remote": {
+        "blockId": "doxcnv4QJqkeRB4Rn0bB1AejY6e",
+        "whiteboardToken": "WfExwiPDzhn2ZfbbmSccKTZynI6",
+        "idempotentToken": "ota-dreaming-flow-final-v1",
+        "dryRun": "passed_empty_target_no_deletions",
+        "upload": "passed",
+        "queriedNodeCount": 88,
+        "rawQuery": "passed_non_empty",
+        "imageQuery": "passed",
+        "previewBytes": 459253,
+        "previewSha256": "72099090b26f3027b0819eea3026b98bde1d74580d17852dd49dd92189bc9888",
+        "pixelWidth": 2560,
+        "pixelHeight": 2560,
+        "visualInspection": "passed",
+        "supersededDetached": {
+          "blockId": "doxcnbNTNn0gIq07Ap1MmZKmyXb",
+          "whiteboardToken": "Jgbrwo0yOhFxftbrikucvnyHn0c",
+          "idempotentToken": "ota-dreaming-flow-v1",
+          "status": "detached_from_document",
+          "detachedAtRevision": 21,
+          "resourceRetained": true,
+          "query": "passed_non_empty",
+          "queriedNodeCount": 88,
+          "deletionPerformed": false,
+          "rawPath": "dreaming-memory-lab/feishu/remote-verification/dreaming-flow.raw.json",
+          "previewPath": "dreaming-memory-lab/feishu/remote-verification/dreaming-flow.jpg"
+        }
+      }
+    },
+    {
+      "slot": 2,
+      "id": "memory-provenance",
+      "title": "记忆分层与证据血缘",
+      "purpose": "展示六类记忆命名空间、候选记忆隔离区，以及 Proposal 到原始事实来源的可追溯链",
+      "dsl": {
+        "path": "dreaming-memory-lab/feishu/boards/memory-provenance/diagram.json",
+        "bytes": 30943,
+        "sha256": "23a4cf3a164ed7179289377ad3399cc0e90294422597d4691ac37383bb414a2e",
+        "version": 2,
+        "declaredNodeCount": 65,
+        "renderedNodeCount": 61,
+        "connectorCount": 9
+      },
+      "preview": {
+        "path": "dreaming-memory-lab/feishu/boards/memory-provenance/diagram.png",
+        "bytes": 313208,
+        "sha256": "86ee7c709ef6c80642b8dc3cedc92224ab87384cb9f66e2bcd7e7a4c58f9f4c2",
+        "pixelWidth": 1548,
+        "pixelHeight": 1310,
+        "visualInspection": "passed"
+      },
+      "layout": {
+        "path": "dreaming-memory-lab/feishu/boards/memory-provenance/layout.json",
+        "bytes": 9357,
+        "sha256": "e29dcfd22bcbcc42e09f00a29240588f2308ace3e1354bda7164964b2a0ab8fa"
+      },
+      "check": {
+        "errors": 0,
+        "warnings": 0,
+        "textOverflow": 0,
+        "nodeOverlap": 0,
+        "textOcclusion": 0
+      },
+      "remote": {
+        "blockId": "doxcnEWChGBkql7DOrPxvSe3nyf",
+        "whiteboardToken": "MGn5wdThdh6AzqbKoYDcZOlVnRd",
+        "idempotentToken": "ota-memory-provenance-final-v1",
+        "dryRun": "passed_empty_target_no_deletions",
+        "upload": "passed",
+        "queriedNodeCount": 61,
+        "rawQuery": "passed_non_empty",
+        "imageQuery": "passed",
+        "previewBytes": 521705,
+        "previewSha256": "ccadb3e67a901882fc1d78586d494bc3ae17c1c64f324876122ab2d022bace30",
+        "pixelWidth": 2560,
+        "pixelHeight": 2560,
+        "visualInspection": "passed",
+        "supersededDetached": {
+          "blockId": "doxcnIarOhLH7tAaEyAkE6mZ6e8",
+          "whiteboardToken": "M8Xbw3EVmhJkHcbDegLc9kRonGc",
+          "idempotentToken": "ota-memory-provenance-v1",
+          "status": "detached_from_document",
+          "detachedAtRevision": 21,
+          "resourceRetained": true,
+          "query": "passed_non_empty",
+          "queriedNodeCount": 61,
+          "deletionPerformed": false,
+          "rawPath": "dreaming-memory-lab/feishu/remote-verification/memory-provenance.raw.json",
+          "previewPath": "dreaming-memory-lab/feishu/remote-verification/memory-provenance.jpg"
+        }
+      }
+    },
+    {
+      "slot": 3,
+      "id": "offline-architecture",
+      "title": "离线架构、可选 Sidecar 与禁止写入边界",
+      "purpose": "展示浏览器内确定性内核、只读数据层、显式启用的本地 Sidecar 与外部执行禁区",
+      "dsl": {
+        "path": "dreaming-memory-lab/feishu/boards/offline-architecture/diagram.json",
+        "bytes": 34577,
+        "sha256": "51ab508cee996e51175fdc008f6381552e0fb9895674d305a910501399ba71e0",
+        "version": 2,
+        "declaredNodeCount": 68,
+        "renderedNodeCount": 60,
+        "connectorCount": 5
+      },
+      "preview": {
+        "path": "dreaming-memory-lab/feishu/boards/offline-architecture/diagram.png",
+        "bytes": 314205,
+        "sha256": "f8a6cf47f3b8a237d958545f84c84c0bab29a242b7fa2e118681d42b4c13adaf",
+        "pixelWidth": 1548,
+        "pixelHeight": 1273,
+        "visualInspection": "passed"
+      },
+      "layout": {
+        "path": "dreaming-memory-lab/feishu/boards/offline-architecture/layout.json",
+        "bytes": 9463,
+        "sha256": "9ce33a2022ae3c54e1f7364edc7479b21bdac824737605e91967784918de74ad"
+      },
+      "check": {
+        "errors": 0,
+        "warnings": 0,
+        "textOverflow": 0,
+        "nodeOverlap": 0,
+        "textOcclusion": 0
+      },
+      "remote": {
+        "blockId": "doxcnwZzfSjKxyUPl1aROEAqBYc",
+        "whiteboardToken": "EvBTwSmG9hvrSPbTj3pct00Gneb",
+        "idempotentToken": "ota-offline-architecture-final-v1",
+        "dryRun": "passed_empty_target_no_deletions",
+        "upload": "passed",
+        "queriedNodeCount": 60,
+        "rawQuery": "passed_non_empty",
+        "imageQuery": "passed",
+        "previewBytes": 584907,
+        "previewSha256": "693415bafa0ade645336983e5e5c9f811304128559227b1b5b969d5b1be9018e",
+        "pixelWidth": 2560,
+        "pixelHeight": 2560,
+        "visualInspection": "passed",
+        "supersededDetached": {
+          "blockId": "doxcnuKWBPPvnDJxkUAKIJieMlt",
+          "whiteboardToken": "D33awQEoKh8S9obEmhkcUIxCnpc",
+          "idempotentToken": "ota-offline-architecture-v1",
+          "status": "detached_from_document",
+          "detachedAtRevision": 21,
+          "resourceRetained": true,
+          "query": "passed_non_empty",
+          "queriedNodeCount": 60,
+          "deletionPerformed": false,
+          "rawPath": "dreaming-memory-lab/feishu/remote-verification/offline-architecture.raw.json",
+          "previewPath": "dreaming-memory-lab/feishu/remote-verification/offline-architecture.jpg"
+        }
+      }
+    }
+  ],
+  "renderer": {
+    "name": "@larksuite/whiteboard-cli",
+    "version": "0.2.11",
+    "source": "existing_local_npm_cache",
+    "scale": 1
+  },
+  "validation": {
+    "dslSchemaAndReferenceCheck": "passed",
+    "pngPreviewInspection": "passed",
+    "localValidationExternalApiCalls": 0,
+    "remoteReadBack": "passed",
+    "secretMaterialStored": false
+  },
+  "qualityGate": {
+    "unitTests": "366_of_366_passed",
+    "e2e": "7_of_7_passed",
+    "build": "passed",
+    "externalNetworkRequests": 0,
+    "desktopScreenshots": {
+      "count": 6,
+      "pixelWidth": 1440,
+      "pixelHeight": 900
+    },
+    "mobileScreenshots": {
+      "count": 1,
+      "pixelWidth": 390,
+      "pixelHeight": 844
+    }
+  },
+  "remotePublication": {
+    "status": "verified",
+    "publishedAt": "2026-08-02T11:06:45+08:00",
+    "verifiedAt": "2026-08-02T12:30:00+08:00",
+    "revisionId": 29,
+    "identity": "bot",
+    "documentReadBack": "passed",
+    "embeddedWhiteboards": "3_of_3_current",
+    "whiteboardRawQueries": "3_of_3_non_empty",
+    "whiteboardImageQueries": "3_of_3_non_empty",
+    "visualInspection": "3_of_3_passed",
+    "supersededDetachedWhiteboards": "3_of_3_retained_and_queryable_not_embedded",
+    "recoveryNote": "Legacy board resources remain intact and queryable after server-managed token loss during a localized document update; three replacement boards were embedded and repopulated from the versioned DSL. No legacy resource was deleted.",
+    "secretsRecorded": false
+  }
+}

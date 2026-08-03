@@ -1,0 +1,74 @@
+:root {
+  color-scheme: light;
+
+  /* Core story palette */
+  --paper: #f6f1e8;
+  --paper-deep: #ebe3d6;
+  --paper-light: #fffdf8;
+  --ink: #11161d;
+  --ink-soft: #3e4650;
+  --ink-muted: #687079;
+  --night: #18212b;
+  --night-deep: #10171f;
+  --night-raised: #222e39;
+  --night-ink: #edf1ef;
+  --risk: #df7456;
+  --risk-ink: #8b341f;
+  --risk-wash: #fae5de;
+  --verified: #3a9c83;
+  --verified-ink: #17614f;
+  --verified-wash: #dceee8;
+  --confirm: #d1a43b;
+  --confirm-ink: #6f5210;
+  --confirm-wash: #f8edcf;
+  --hypothetical: #8f78c8;
+  --hypothetical-ink: #5c4891;
+  --hypothetical-wash: #ebe6f7;
+  --stale: #81868b;
+  --line: #c9c0b2;
+  --line-strong: #8d867b;
+  --line-night: #4c5b68;
+
+  /* Type lives on the host; no external font request is required. */
+  --font-display: "Iowan Old Style", "Baskerville", "Songti SC", "STSong", "Times New Roman", serif;
+  --font-body: "Avenir Next", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+  --font-mono: "SFMono-Regular", "Cascadia Mono", "Liberation Mono", monospace;
+
+  --text-xs: 0.6875rem;
+  --text-sm: 0.8125rem;
+  --text-md: 0.9375rem;
+  --text-lg: 1.125rem;
+  --text-xl: clamp(1.45rem, 2vw, 2rem);
+  --text-2xl: clamp(2.4rem, 5vw, 5.2rem);
+
+  --space-1: 0.25rem;
+  --space-2: 0.5rem;
+  --space-3: 0.75rem;
+  --space-4: 1rem;
+  --space-5: 1.5rem;
+  --space-6: 2rem;
+  --space-7: 3rem;
+  --space-8: 4.5rem;
+
+  --radius-xs: 2px;
+  --radius-sm: 5px;
+  --radius-md: 10px;
+  --radius-lg: 18px;
+  --shadow-paper: 0 1px 0 rgb(17 22 29 / 10%), 0 18px 48px rgb(49 40 27 / 10%);
+  --shadow-night: 0 28px 70px rgb(5 11 17 / 38%);
+  --focus-ring: 0 0 0 3px var(--paper-light), 0 0 0 6px var(--ink);
+  --focus-ring-night: 0 0 0 3px var(--night), 0 0 0 6px var(--confirm);
+
+  --content-max: 1680px;
+  --header-height: 6.75rem;
+  --ease-out: cubic-bezier(0.2, 0.75, 0.25, 1);
+}
+
+@media (max-width: 760px) {
+  :root {
+    --text-2xl: clamp(2.25rem, 13vw, 3.8rem);
+    --space-7: 2.25rem;
+    --space-8: 3rem;
+    --header-height: auto;
+  }
+}
